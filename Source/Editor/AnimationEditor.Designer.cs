@@ -295,6 +295,10 @@
             this.splitContainer2.FixedPanel = System.Windows.Forms.FixedPanel.Panel2;
             this.splitContainer2.IsSplitterFixed = true;
             this.splitContainer2.Location = new System.Drawing.Point(0, 0);
+            this.splitContainer2.Size = new System.Drawing.Size(705, 426);
+            this.splitContainer2.SplitterDistance = 448;
+            this.splitContainer2.SplitterWidth = 1;
+            this.splitContainer2.TabIndex = 0;
             this.splitContainer2.Name = "splitContainer2";
             // 
             // splitContainer2.Panel1
@@ -302,15 +306,13 @@
             this.splitContainer2.Panel1.Controls.Add(this.toolStrip1);
             this.splitContainer2.Panel1.Controls.Add(this.panelPreview);
             this.splitContainer2.Panel1.Controls.Add(this.listViewFrames);
+            this.splitContainer2.Panel1.Size = new System.Drawing.Size(435, 426);
             // 
             // splitContainer2.Panel2
             // 
             this.splitContainer2.Panel2.Controls.Add(this.splitContainerFrame);
-            this.splitContainer2.Size = new System.Drawing.Size(705, 426);
+            this.splitContainer2.Panel2.Size = new System.Drawing.Size(270, 426);
             this.splitContainer2.Panel2MinSize = 270;
-            this.splitContainer2.SplitterDistance = 448;
-            this.splitContainer2.SplitterWidth = 1;
-            this.splitContainer2.TabIndex = 0;
             // 
             // toolStrip1
             // 
