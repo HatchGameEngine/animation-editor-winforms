@@ -956,33 +956,48 @@ namespace HatchAnimEditor {
             int scaledWidth = frameWidth * zoom;
             int scaledHeight = frameHeight * zoom;
 
+            double xstep = (float)frameWidth / (float)scaledWidth;
+            double ystep = (float)frameHeight / (float)scaledHeight;
+
             Bitmap resultBitmap = new Bitmap(scaledWidth, scaledHeight);
 
-            BitmapData srcData = frameBitmap.LockBits(new Rectangle(0, 0, frameBitmap.Width, frameBitmap.Height), ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
+            // Crop the bitmap
+            int right = frame.X + frameWidth;
+            if (right > frameBitmap.Width)
+                frameWidth -= right - frameBitmap.Width;
+
+            int bitmapHeight = frameHeight;
+            int bottom = frame.Y + frameHeight;
+            if (bottom > frameBitmap.Height)
+                frameHeight -= bottom - frameBitmap.Height;
+
+            // Lock the bitmap data
+            // We'll be writing into the buffers directly.
+            BitmapData srcData = frameBitmap.LockBits(new Rectangle(frame.X, frame.Y, frameWidth, frameHeight), ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
             BitmapData destData = resultBitmap.LockBits(new Rectangle(0, 0, scaledWidth, scaledHeight), ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
             int srcStride = srcData.Stride;
             int destStride = destData.Stride;
             byte *srcPtr = (byte*)srcData.Scan0;
             byte *destPtr = (byte*)destData.Scan0;
 
-            double xstep = (float)frameWidth / (float)scaledWidth;
-            double ystep = (float)frameHeight / (float)scaledHeight;
-
             double ysrc = 0.0f;
 
             for (int y = 0; y < scaledHeight; y++) {
                 double xsrc = 0.0f;
 
-                int src_iy = frame.Y + (int)ysrc;
+                int src_iy = (int)ysrc;
+                if (src_iy >= frameHeight)
+                    break;
+
                 int srcOffsetY = src_iy * srcStride;
                 int destOffset = y * destStride;
 
                 for (int x = 0; x < scaledWidth; x++) {
-                    int src_ix = frame.X + (int)xsrc;
+                    int src_ix = (int)xsrc;
                     int srcOffset = srcOffsetY + (src_ix * 4);
 
                     byte r, g, b, a;
-                    if (src_ix >= 0 && src_iy >= 0 && src_ix < frameBitmap.Width && src_iy < frameBitmap.Height) {
+                    if (src_ix < frameWidth) {
                         a = srcPtr[srcOffset + 0];
                         r = srcPtr[srcOffset + 1];
                         g = srcPtr[srcOffset + 2];
@@ -1003,6 +1018,7 @@ namespace HatchAnimEditor {
                 ysrc += ystep;
             }
 
+            // Unlock the bitmaps when we're done
             frameBitmap.UnlockBits(srcData);
             resultBitmap.UnlockBits(destData);
 
