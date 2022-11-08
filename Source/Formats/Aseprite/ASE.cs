@@ -10,7 +10,6 @@ namespace HatchAnimEditor {
         public ushort Height;
         public ushort ColorDepth;
         public uint Flags;
-        public ushort Speed;
         public byte PaletteEntry;
         public ushort NumberOfColors;
         public byte PixelWidth;
@@ -31,7 +30,7 @@ namespace HatchAnimEditor {
         public List<Frame> Frames = new List<Frame>();
         public List<Layer> Layers = new List<Layer>();
         public List<AnimRange> AnimRanges = new List<AnimRange>();
-        public uint[] Palette = new uint[0x100];
+        public uint[] Palette = null;
         public uint ColorCount = 0;
 
         public ASE() {
@@ -52,7 +51,7 @@ namespace HatchAnimEditor {
             Height = reader.ReadUInt16();
             ColorDepth = reader.ReadUInt16();
             Flags = reader.ReadUInt32();
-            Speed = reader.ReadUInt16();
+            reader.ReadUInt16(); // formerly Speed
             reader.ReadUInt32();
             reader.ReadUInt32();
             PaletteEntry = reader.ReadByte();
@@ -72,7 +71,6 @@ namespace HatchAnimEditor {
 
             Console.WriteLine("ColorDepth: " + ColorDepth);
             Console.WriteLine("Flags: " + Flags);
-            Console.WriteLine("Speed: " + Speed);
             Console.WriteLine("PaletteEntry: " + PaletteEntry);
 
             for (int i = 0; i < frameCount; i++) {
@@ -157,10 +155,17 @@ namespace HatchAnimEditor {
 
                     switch (chunkType) {
                         // Old palette chunk
-                        case 0x0004: {
-                            int ind = 0;
+                        case 0x0004:
+                        case 0x0011: {
+                            if (ase.Palette != null) {
+                                Console.WriteLine("Old Palette Chunk: Ignoring...");
+                                reader.Seek(chunkSize - 6, SeekOrigin.Current);
+                                break;
+                            }
+
+                            int ind = 0, total = 0;
                             ushort packetCount = reader.ReadUInt16();
-                            Console.WriteLine("Palette Chunk: " + packetCount + " packets");
+                            Console.WriteLine("Old Palette Chunk: " + packetCount + " packets");
                             for (int p = 0; p < packetCount; p++) {
                                 byte paletteEntries = reader.ReadByte();
                                 int colorCount = reader.ReadByte();
@@ -168,6 +173,8 @@ namespace HatchAnimEditor {
                                     colorCount = 256;
                                 Console.WriteLine("Entries to Skip: " + paletteEntries);
                                 Console.WriteLine("Color Count: " + colorCount);
+                                total += colorCount;
+                                Array.Resize(ref ase.Palette, total);
                                 for (int c = 0; c < colorCount; c++) {
                                     byte r = reader.ReadByte();
                                     byte g = reader.ReadByte();
@@ -370,6 +377,7 @@ namespace HatchAnimEditor {
                             reader.Seek(8, SeekOrigin.Current);
 
                             Console.WriteLine("Palette Chunk (New): " + paletteSize + " palette size (" + colorIndexFirst + " -> " + colorIndexLast + ")");
+                            ase.Palette = new uint[paletteSize];
 
                             for (uint p = colorIndexFirst; p <= colorIndexLast; p++) {
                                 ushort flags = reader.ReadUInt16();
