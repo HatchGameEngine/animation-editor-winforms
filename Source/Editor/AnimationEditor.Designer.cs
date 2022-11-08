@@ -99,6 +99,7 @@
             this.spritesheetListEditorToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.viewToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.showHideToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            this.showBoundsToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.showHitboxToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.showAnimationIDsToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.toolStripSeparator4 = new System.Windows.Forms.ToolStripSeparator();
@@ -1074,11 +1075,20 @@
             // showHideToolStripMenuItem
             // 
             this.showHideToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
+            this.showBoundsToolStripMenuItem,
             this.showHitboxToolStripMenuItem,
             this.showAnimationIDsToolStripMenuItem});
             this.showHideToolStripMenuItem.Name = "showHideToolStripMenuItem";
             this.showHideToolStripMenuItem.Size = new System.Drawing.Size(196, 22);
             this.showHideToolStripMenuItem.Text = "Show/Hide";
+            // 
+            // showBoundsToolStripMenuItem
+            // 
+            this.showBoundsToolStripMenuItem.CheckOnClick = true;
+            this.showBoundsToolStripMenuItem.Name = "showBoundsToolStripMenuItem";
+            this.showBoundsToolStripMenuItem.Size = new System.Drawing.Size(181, 22);
+            this.showBoundsToolStripMenuItem.Text = "Show Frame Bounds";
+            this.showBoundsToolStripMenuItem.Click += new System.EventHandler(this.showBoundsToolStripMenuItem_Click);
             // 
             // showHitboxToolStripMenuItem
             // 
@@ -1292,6 +1302,7 @@
         private System.Windows.Forms.ToolStripMenuItem spritesheetListEditorToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem viewToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem showHideToolStripMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem showBoundsToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem showHitboxToolStripMenuItem;
         private System.Windows.Forms.ToolStripSeparator toolStripSeparator4;
         private System.Windows.Forms.ToolStripMenuItem zoomInToolStripMenuItem;

@@ -1,6 +1,4 @@
-﻿#define PREVIEW_NEAREST_NEIGHBOR
-
-using RSDKv5;
+﻿using RSDKv5;
 using System;
 using System.ComponentModel;
 using System.Collections.Generic;
@@ -716,11 +714,8 @@ namespace HatchAnimEditor {
         string currentFilename = "";
         string currentWindowTitle = "";
 
-#if PREVIEW_NEAREST_NEIGHBOR
-        Bitmap currentBitmap = null;
-#endif
-
         int zoom = 1;
+        bool showBounds = false;
         bool showHitbox = false;
         bool showEntryID = false;
 
@@ -950,13 +945,10 @@ namespace HatchAnimEditor {
                 comboBoxHitbox.SelectedIndex = 0;
             }
         }
-#if PREVIEW_NEAREST_NEIGHBOR
         // Creates the bitmap for the frame preview
-        unsafe void UpdatePreviewBitmap(Bitmap frameBitmap, RSDKv5.Animation.Frame frame) {
-            currentBitmap = null;
-
-            if (frame.SpriteSheet >= spriteSheets.Count)
-                return;
+        unsafe Bitmap CreatePreviewBitmap(Bitmap frameBitmap, RSDKv5.Animation.Frame frame) {
+            if (frame.SpriteSheet >= spriteSheets.Count || frame.Width < 1 || frame.Height < 1 || frame.X >= frameBitmap.Width || frame.Y >= frameBitmap.Height)
+                return null;
 
             int frameWidth = frame.Width;
             int frameHeight = frame.Height;
@@ -964,10 +956,10 @@ namespace HatchAnimEditor {
             int scaledWidth = frameWidth * zoom;
             int scaledHeight = frameHeight * zoom;
 
-            currentBitmap = new Bitmap(scaledWidth, scaledHeight);
+            Bitmap resultBitmap = new Bitmap(scaledWidth, scaledHeight);
 
-            BitmapData srcData = frameBitmap.LockBits(new Rectangle(frame.X, frame.Y, frameWidth, frameHeight), ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
-            BitmapData destData = currentBitmap.LockBits(new Rectangle(0, 0, scaledWidth, scaledHeight), ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
+            BitmapData srcData = frameBitmap.LockBits(new Rectangle(0, 0, frameBitmap.Width, frameBitmap.Height), ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
+            BitmapData destData = resultBitmap.LockBits(new Rectangle(0, 0, scaledWidth, scaledHeight), ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
             int srcStride = srcData.Stride;
             int destStride = destData.Stride;
             byte *srcPtr = (byte*)srcData.Scan0;
@@ -981,12 +973,12 @@ namespace HatchAnimEditor {
             for (int y = 0; y < scaledHeight; y++) {
                 double xsrc = 0.0f;
 
-                int src_iy = (int)ysrc;
+                int src_iy = frame.Y + (int)ysrc;
                 int srcOffsetY = src_iy * srcStride;
                 int destOffset = y * destStride;
 
                 for (int x = 0; x < scaledWidth; x++) {
-                    int src_ix = (int)xsrc;
+                    int src_ix = frame.X + (int)xsrc;
                     int srcOffset = srcOffsetY + (src_ix * 4);
 
                     byte r, g, b, a;
@@ -1012,9 +1004,10 @@ namespace HatchAnimEditor {
             }
 
             frameBitmap.UnlockBits(srcData);
-            currentBitmap.UnlockBits(destData);
+            resultBitmap.UnlockBits(destData);
+
+            return resultBitmap;
         }
-#endif
         void UpdateFrameUI() {
             if (currentAnimationIndex >= 0 && currentFrame >= 0 && currentFrame < currentAnimation.Animations[currentAnimationIndex].Frames.Count) {
                 RSDKv5.Animation.Frame frame = currentAnimation.Animations[currentAnimationIndex].Frames[currentFrame];
@@ -1117,12 +1110,6 @@ namespace HatchAnimEditor {
         private void panelPreview_Paint(object sender, PaintEventArgs e) {
             Graphics g = e.Graphics;
 
-#if !PREVIEW_NEAREST_NEIGHBOR
-            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
-            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.None;
-            g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
-#endif
-
             int selectedHitbox = comboBoxHitbox.SelectedIndex;
             if (currentAnimation.Animations.Count > 0 && spriteSheets.Count > 0 && currentAnimationIndex >= 0) {
                 RSDKv5.Animation.AnimationEntry animationEntry = currentAnimation.Animations[currentAnimationIndex];
@@ -1135,23 +1122,7 @@ namespace HatchAnimEditor {
 
                 RSDKv5.Animation.Frame frame = animationEntry.Frames[currentFrame];
 
-                Bitmap bitmap = spriteSheets[frame.SpriteSheet];
-
-                if (frame.Width < 1 || frame.Height < 1 || frame.X >= bitmap.Width || frame.Y >= bitmap.Height) {
-                    listViewFrames.Refresh();
-                    return;
-                }
-
-#if PREVIEW_NEAREST_NEIGHBOR
-                UpdatePreviewBitmap(bitmap, frame);
-
-                if (currentBitmap == null) {
-                    listViewFrames.Refresh();
-                    return;
-                }
-
-                bitmap = currentBitmap;
-#endif
+                Bitmap bitmap = CreatePreviewBitmap(spriteSheets[frame.SpriteSheet], frame);
 
                 int w = frame.Width;
                 int h = frame.Height;
@@ -1160,16 +1131,24 @@ namespace HatchAnimEditor {
 
                 g.DrawLine(Pens.Black, x, y - h, x, y + h);
                 g.DrawLine(Pens.Black, x - w, y, x + w, y);
-                
-                Rectangle destRect = new Rectangle(x + frame.CenterX * zoom, y + frame.CenterY * zoom, w * zoom, h * zoom);
 
-#if PREVIEW_NEAREST_NEIGHBOR
-                Rectangle srcRect = new Rectangle(0, 0, w * zoom, h * zoom);
-#else
-                Rectangle srcRect = new Rectangle(frame.X, frame.Y, w, h);
-#endif
+                if (bitmap != null) {
+                    Rectangle destRect = new Rectangle(x + frame.CenterX * zoom, y + frame.CenterY * zoom, w * zoom, h * zoom);
+                    Rectangle srcRect = new Rectangle(0, 0, w * zoom, h * zoom);
+                    g.DrawImage(bitmap, destRect, srcRect, GraphicsUnit.Pixel);
+                }
 
-                g.DrawImage(bitmap, destRect, srcRect, GraphicsUnit.Pixel);
+                if (showBounds) {
+                    SolidBrush color = new SolidBrush(System.Drawing.Color.FromArgb(0xFF, 0xFF, 0x00, 0x00));
+                    int left = x + (frame.CenterX - 1) * zoom;
+                    int top = y + (frame.CenterY - 1) * zoom;
+                    int width = (w + 1) * zoom;
+                    int height = (h + 1) * zoom;
+                    g.FillRectangle(color, left, top, width, zoom);
+                    g.FillRectangle(color, left, top + height, width, zoom);
+                    g.FillRectangle(color, left, top, zoom, height);
+                    g.FillRectangle(color, left + width, top, zoom, height + zoom);
+                }
 
                 if (showHitbox && selectedHitbox >= 0 && comboBoxHitbox.SelectedItem != null) {
                     RSDKv5.Animation.Frame.HitBox hitbox = frame.HitBoxes[selectedHitbox];
@@ -2525,6 +2504,11 @@ namespace HatchAnimEditor {
         private void resetZoomToolStripMenuItem_Click(object sender, EventArgs e) {
             zoom = 1;
             UpdateMainPreviewUI();
+        }
+
+        private void showBoundsToolStripMenuItem_Click(object sender, EventArgs e) {
+            showBounds = showBoundsToolStripMenuItem.Checked;
+            panelPreview.Refresh();
         }
 
         private void showHitboxToolStripMenuItem_Click(object sender, EventArgs e) {
