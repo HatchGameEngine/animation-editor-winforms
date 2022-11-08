@@ -829,11 +829,7 @@ namespace HatchAnimEditor {
             string fn = this.currentFilename;
             if (fn == "" || showDialog) {
                 SaveFileDialog svd = new SaveFileDialog();
-                svd.InitialDirectory = this.currentFilename;
-                if (currentFilename == "")
-                    svd.InitialDirectory = Directory.GetCurrentDirectory();
-                else
-                    svd.InitialDirectory = Directory.GetParent(Path.GetDirectoryName(currentFilename)).FullName;
+                svd.RestoreDirectory = true;
                 svd.AddExtension = true;
                 svd.Filter = "BIN Files (*.bin)|*.bin|All files (*.*)|*.*";
                 if (svd.ShowDialog() == DialogResult.OK) {
@@ -1211,10 +1207,7 @@ namespace HatchAnimEditor {
                 return;
 
             OpenFileDialog svd = new OpenFileDialog();
-            if (currentFilename == "")
-                svd.InitialDirectory = Directory.GetCurrentDirectory();
-            else
-                svd.InitialDirectory = Directory.GetParent(Path.GetDirectoryName(currentFilename)).FullName;
+            svd.RestoreDirectory = true;
             svd.AddExtension = true;
             svd.Filter = "BIN Files (*.bin)|*.bin|All files (*.*)|*.*";
             if (svd.ShowDialog() == DialogResult.OK) {
@@ -2463,23 +2456,20 @@ namespace HatchAnimEditor {
                 return;
 
             using (OpenFileDialog ofd = new OpenFileDialog()) {
-                if (currentFilename != "")
-                    ofd.InitialDirectory = Directory.GetParent(Path.GetDirectoryName(currentFilename)).FullName;
+                ofd.RestoreDirectory = true;
                 ofd.AddExtension = true;
                 ofd.Multiselect = true;
                 ofd.Filter = "Aseprite Files (*.ase,*.aseprite)|*.ase;*.aseprite|All files (*.*)|*.*";
                 ofd.Title = "Open Aseprite file...";
                 if (ofd.ShowDialog() == DialogResult.OK) {
                     using (SaveFileDialog sfd = new SaveFileDialog()) {
-                        if (currentFilename != "")
-                            sfd.InitialDirectory = Directory.GetParent(Path.GetDirectoryName(currentFilename)).FullName;
+                        sfd.RestoreDirectory = true;
                         sfd.AddExtension = true;
                         sfd.Filter = "BIN Files (*.bin)|*.bin|All files (*.*)|*.*";
                         sfd.Title = "Location to save the animation files...";
                         if (sfd.ShowDialog() == DialogResult.OK) {
                             New();
                             ASEtoRSDK_Convert(ofd.FileNames, sfd.FileName);
-                            // Open(sfd.FileName);
                         }
                     }
                 }
