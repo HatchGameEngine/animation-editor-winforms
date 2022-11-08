@@ -575,7 +575,7 @@ namespace HatchAnimEditor {
                         int uniqueFrameIndex = convert.frameMap[f];
                         SpritePacker.Box boxx = boxes[uniqueFrameIndex];
 
-                        RSDKv5.Animation.Frame fr = new RSDKv5.Animation.Frame();
+                        RSDKv5.Animation.Frame fr = new RSDKv5.Animation.Frame(boxx.Rect.Width, boxx.Rect.Height);
                         fr.CenterX = convert.frameOffsets[f].X; // boxx.OffX;
                         fr.CenterY = convert.frameOffsets[f].Y; //  boxx.OffY;
                         fr.Duration = convert.frameDuration[f];
@@ -583,8 +583,6 @@ namespace HatchAnimEditor {
                         fr.Y = boxx.Rect.Y;
                         fr.SpriteSheet = boxx.PackageID;
                         fr.ID = f + 1;
-                        fr.Width = boxx.Rect.Width;
-                        fr.Height = boxx.Rect.Height;
 
                         Console.WriteLine("ase frame: " + (f + 1) + " -> box id: " + uniqueFrameIndex + "    x: " + boxx.Rect.X + " y: " + boxx.Rect.Y + " sheet: " + boxx.PackageID + "    fr.X: " + fr.X + " fr.Y: " + fr.Y);
 
@@ -1112,8 +1110,16 @@ namespace HatchAnimEditor {
 #endif
 
             int selectedHitbox = comboBoxHitbox.SelectedIndex;
-            if (currentAnimation.Animations.Count > 0 && spriteSheets.Count > 0 && currentAnimationIndex >= 0 && currentAnimation.Animations[currentAnimationIndex].Frames.Count > 0) {
-                RSDKv5.Animation.Frame frame = currentAnimation.Animations[currentAnimationIndex].Frames[currentFrame];
+            if (currentAnimation.Animations.Count > 0 && spriteSheets.Count > 0 && currentAnimationIndex >= 0) {
+                RSDKv5.Animation.AnimationEntry animationEntry = currentAnimation.Animations[currentAnimationIndex];
+
+                int frameCount = animationEntry.Frames.Count;
+                if (frameCount < 1 || currentFrame >= frameCount) {
+                    listViewFrames.Refresh();
+                    return;
+                }
+
+                RSDKv5.Animation.Frame frame = animationEntry.Frames[currentFrame];
 
                 Bitmap bitmap = spriteSheets[frame.SpriteSheet];
 
@@ -2108,9 +2114,8 @@ namespace HatchAnimEditor {
         private void toolStripButtonFrameAdd_Click(object sender, EventArgs e) {
             if (currentAnimation.Animations.Count > 0 && spriteSheets.Count > 0 && currentAnimationIndex >= 0) {
                 RSDKv5.Animation.AnimationEntry anim = currentAnimation.Animations[currentAnimationIndex];
-                RSDKv5.Animation.Frame f = new RSDKv5.Animation.Frame();
-                f.Width = 32;
-                f.Height = 32;
+                RSDKv5.Animation.Frame f = new RSDKv5.Animation.Frame(32, 32);
+                f.Anim = currentAnimation;
                 for (int i = 0; i < currentAnimation.CollisionBoxes.Count; ++i) {
                     var hitBox = new RSDKv5.Animation.Frame.HitBox();
                     hitBox.Left = 0;
@@ -2129,14 +2134,22 @@ namespace HatchAnimEditor {
             if (currentAnimation.Animations.Count > 0 && spriteSheets.Count > 0 && currentAnimationIndex >= 0
             && listViewFrames.SelectedIndices.Count > 0) {
                 RSDKv5.Animation.AnimationEntry anim = currentAnimation.Animations[currentAnimationIndex];
-                
+
+                bool deletedAny = false;
                 for (int i = anim.Frames.Count - 1; i >= 0; i--) {
                     if (listViewFrames.SelectedIndices.Contains(i)) {
                         anim.Frames.RemoveAt(i);
                         listViewFrames.Items.RemoveAt(i);
-                        UpdateMainPreviewUI();
-                        SetFileModified();
+                        deletedAny = true;
                     }
+                }
+
+                if (deletedAny) {
+                    if (currentFrame > anim.Frames.Count - 1)
+                        currentFrame = anim.Frames.Count - 1;
+
+                    UpdateMainPreviewUI();
+                    SetFileModified();
                 }
             }
         }
@@ -2189,7 +2202,7 @@ namespace HatchAnimEditor {
                 RSDKv5.Animation.AnimationEntry anim = currentAnimation.Animations[currentAnimationIndex];
                 using (MemoryStream output = new MemoryStream()) {
                     int whereEnd = anim.Frames.Count;
-                    for (int i = 0; i < anim.Frames.Count; i++) {
+                    for (int i = 0; i < whereEnd; i++) {
                         if (listViewFrames.SelectedIndices.Contains(i)) {
                             anim.Frames.Insert(i + 1, anim.Frames[i].Clone());
                             listViewFrames.Items.Add("");

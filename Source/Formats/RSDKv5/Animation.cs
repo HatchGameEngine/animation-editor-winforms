@@ -168,8 +168,13 @@ namespace RSDKv5 {
             public int CenterY = 0;
             public Animation Anim = null;
 
+            public Frame(int width, int height) {
+                Width = width;
+                Height = height;
+            }
+
             public static Frame ReadFrame(BinaryReader reader, Animation anim) {
-                var frame = new Frame();
+                var frame = new Frame(0, 0);
                 frame.SpriteSheet = reader.ReadByte();
                 frame.CollisionBox = 0;
                 frame.Duration = reader.ReadInt16();
@@ -180,9 +185,7 @@ namespace RSDKv5 {
                 frame.Height = reader.ReadInt16();
                 frame.CenterX = reader.ReadInt16();
                 frame.CenterY = reader.ReadInt16();
-
                 frame.Anim = anim;
-                // Console.WriteLine("f: " + anim.Animations.Last().Frames.Count);
 
                 for (int i = 0; i < anim.CollisionBoxes.Count; ++i) {
                     var hitBox = new HitBox();
@@ -219,15 +222,13 @@ namespace RSDKv5 {
             }
 
             public Frame Clone() {
-                Frame frame = new Frame();
+                Frame frame = new Frame(Width, Height);
                 frame.SpriteSheet = SpriteSheet;
                 frame.CollisionBox = CollisionBox;
                 frame.Duration = Duration;
                 frame.ID = ID;
                 frame.X = X;
                 frame.Y = Y;
-                frame.Width = Width;
-                frame.Height = Height;
                 frame.CenterX = CenterX;
                 frame.CenterY = CenterY;
                 frame.Anim = Anim;
