@@ -1,4 +1,6 @@
-﻿using RSDKv5;
+﻿#define PREVIEW_NEAREST_NEIGHBOR
+
+using RSDKv5;
 using System;
 using System.ComponentModel;
 using System.Collections.Generic;
@@ -950,7 +952,7 @@ namespace HatchAnimEditor {
         }
 #if PREVIEW_NEAREST_NEIGHBOR
         // Creates the bitmap for the frame preview
-        void UpdatePreviewBitmap(Bitmap frameBitmap, RSDKv5.Animation.Frame frame) {
+        unsafe void UpdatePreviewBitmap(Bitmap frameBitmap, RSDKv5.Animation.Frame frame) {
             currentBitmap = null;
 
             if (frame.SpriteSheet >= spriteSheets.Count)
@@ -962,43 +964,55 @@ namespace HatchAnimEditor {
             int scaledWidth = frameWidth * zoom;
             int scaledHeight = frameHeight * zoom;
 
+            currentBitmap = new Bitmap(scaledWidth, scaledHeight);
+
+            BitmapData srcData = frameBitmap.LockBits(new Rectangle(frame.X, frame.Y, frameWidth, frameHeight), ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
+            BitmapData destData = currentBitmap.LockBits(new Rectangle(0, 0, scaledWidth, scaledHeight), ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
+            int srcStride = srcData.Stride;
+            int destStride = destData.Stride;
+            byte *srcPtr = (byte*)srcData.Scan0;
+            byte *destPtr = (byte*)destData.Scan0;
+
             double xstep = (float)frameWidth / (float)scaledWidth;
             double ystep = (float)frameHeight / (float)scaledHeight;
 
-            currentBitmap = new Bitmap(scaledWidth, scaledHeight);
-
             double ysrc = 0.0f;
-            double xsrc = 0.0f;
 
-            int ix = -1;
-            int iy = -1;
+            for (int y = 0; y < scaledHeight; y++) {
+                double xsrc = 0.0f;
 
-            Color pxColor = Color.FromArgb(0, 0, 0, 0);
+                int src_iy = (int)ysrc;
+                int srcOffsetY = src_iy * srcStride;
+                int destOffset = y * destStride;
 
-            for (int ydest = 0; ydest < scaledHeight; ydest++) {
-                xsrc = 0.0f;
+                for (int x = 0; x < scaledWidth; x++) {
+                    int src_ix = (int)xsrc;
+                    int srcOffset = srcOffsetY + (src_ix * 4);
 
-                int src_iy = frame.Y + (int)ysrc;
-
-                for (int xdest = 0; xdest < scaledWidth; xdest++) {
-                    int src_ix = frame.X + (int)xsrc;
-
-                    if (src_ix != ix || src_iy != iy) {
-                        if (src_ix >= 0 && src_iy >= 0 && src_ix < frameBitmap.Width && src_iy < frameBitmap.Height)
-                            pxColor = frameBitmap.GetPixel(src_ix, src_iy);
-                        else 
-                            pxColor = Color.FromArgb(0, 0, 0, 0);
-
-                        ix = src_ix;
-                        iy = src_iy;
+                    byte r, g, b, a;
+                    if (src_ix >= 0 && src_iy >= 0 && src_ix < frameBitmap.Width && src_iy < frameBitmap.Height) {
+                        a = srcPtr[srcOffset + 0];
+                        r = srcPtr[srcOffset + 1];
+                        g = srcPtr[srcOffset + 2];
+                        b = srcPtr[srcOffset + 3];
                     }
+                    else
+                        r = g = b = a = 0;
 
-                    currentBitmap.SetPixel(xdest, ydest, pxColor);
+                    destPtr[destOffset + 0] = a;
+                    destPtr[destOffset + 1] = r;
+                    destPtr[destOffset + 2] = g;
+                    destPtr[destOffset + 3] = b;
+
+                    destOffset += 4;
                     xsrc += xstep;
                 }
 
                 ysrc += ystep;
             }
+
+            frameBitmap.UnlockBits(srcData);
+            currentBitmap.UnlockBits(destData);
         }
 #endif
         void UpdateFrameUI() {
