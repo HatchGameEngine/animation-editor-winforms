@@ -680,17 +680,6 @@ namespace HatchAnimEditor {
                 }
             }
 
-            /*
-            if ((MaxX < box.BoxX + box.W + PackingSpace) || (MaxY < box.BoxY + box.H + PackingSpace)) {
-                MaxX *= 2;
-                MaxY *= 2;
-                if (MaxX == 0) {
-                    MaxX = 256;
-                    MaxY = 256;
-                }
-            }
-            //*/
-
             MaxX = Math.Max(MaxX, box.BoxX + box.W + PackingSpace);
             MaxY = Math.Max(MaxY, box.BoxY + box.H + PackingSpace);
 
@@ -882,6 +871,14 @@ namespace HatchAnimEditor {
             if (currentAnimation.Animations.Count > 0 && currentAnimationIndex != -1)
                 toolStrip1.Enabled = true;
         }
+        // Convert the sheet to an ARGB bitmap
+        Bitmap MakeSheetBitmap(string path) {
+            Bitmap sheet = new Bitmap(path);
+            Bitmap result = new Bitmap(sheet.Width, sheet.Height, PixelFormat.Format32bppArgb);
+            using (var g = Graphics.FromImage(result))
+                g.DrawImage(sheet, new Rectangle(0, 0, sheet.Width, sheet.Height));
+            return result;
+        }
         void UpdatePreviewSheets(string spritesFolder) {
             comboBoxTexture.Items.Clear();
 
@@ -894,13 +891,12 @@ namespace HatchAnimEditor {
 
                 fullSheetPath += sheet;
 
-                if (File.Exists(fullSheetPath)) {
-                    spriteSheets.Add(new Bitmap(fullSheetPath));
-                } else if (File.Exists(sheet)) {
-                    spriteSheets.Add(new Bitmap(sheet));
-                } else {
+                if (File.Exists(fullSheetPath))
+                    spriteSheets.Add(MakeSheetBitmap(fullSheetPath));
+                else if (File.Exists(sheet))
+                    spriteSheets.Add(MakeSheetBitmap(sheet));
+                else
                     spriteSheets.Add(new Bitmap(512, 512));
-                }
             }
         }
         void UpdateSheetList() {
@@ -2454,15 +2450,7 @@ namespace HatchAnimEditor {
         }
         
         private void listViewFrames_KeyDown(object sender, KeyEventArgs e) {
-            /*if (e.Modifiers != Keys.Shift)
-                return;
 
-            if (e.KeyCode == Keys.Left) {
-                toolStripButtonFrameLeft_Click(null, null);
-            }
-            else if (e.KeyCode == Keys.Right) {
-                toolStripButtonFrameRight_Click(null, null);
-            }*/
         }
 
         private void hitboxesToolStripMenuItem_Click(object sender, EventArgs e) {
@@ -2538,23 +2526,7 @@ namespace HatchAnimEditor {
         }
 
         private void AnimationEditor_KeyDown(object sender, KeyEventArgs e) {
-            /*if (e.Modifiers == Keys.Control && e.KeyCode == Keys.B) {
-                if (currentAnimation.Animations.Count > 0) {
-                    if (spriteSheets.Count > 0) {
-                        if (currentAnimationIndex >= 0) {
-                            RSDKv5.Animation.AnimationEntry anim = currentAnimation.Animations[currentAnimationIndex];
-                            foreach (var frame in anim.Frames) {
-                                frame.HitBoxes[0].Top = frame.HitBoxes[1].Top = -20;
-                                frame.HitBoxes[0].Bottom = frame.HitBoxes[1].Bottom = 20;
-                                frame.HitBoxes[0].Left = -10;
-                                frame.HitBoxes[1].Left = -9;
-                                frame.HitBoxes[0].Right = 10;
-                                frame.HitBoxes[1].Right = 9;
-                            }
-                        }
-                    }
-                }
-            }*/
+
         }
 
         private void AnimationEditor_Closing(object sender, CancelEventArgs e) {
