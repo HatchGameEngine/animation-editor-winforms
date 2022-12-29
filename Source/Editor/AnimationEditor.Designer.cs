@@ -48,6 +48,7 @@
             this.toolStripSeparator3 = new System.Windows.Forms.ToolStripSeparator();
             this.toolStripButtonFrameCopy = new System.Windows.Forms.ToolStripButton();
             this.toolStripButtonFramePaste = new System.Windows.Forms.ToolStripButton();
+            this.toolStripButtonOffsetFrames = new System.Windows.Forms.ToolStripButton();
             this.listViewFrames = new System.Windows.Forms.ListView();
             this.splitContainerFrame = new System.Windows.Forms.SplitContainer();
             this.label1 = new System.Windows.Forms.Label();
@@ -107,7 +108,6 @@
             this.zoomOutToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.resetZoomToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.importToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-            this.importGMSPRToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.importAsepriteToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.importGIFToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             ((System.ComponentModel.ISupportInitialize)(this.splitContainerMain)).BeginInit();
@@ -144,13 +144,16 @@
             // 
             // panelPreview
             // 
-            this.panelPreview.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(48)))), ((int)(((byte)(48)))), ((int)(((byte)(48)))));
+            this.panelPreview.BackColor = System.Drawing.Color.FromArgb(48, 48, 48);
             this.panelPreview.Dock = System.Windows.Forms.DockStyle.Fill;
             this.panelPreview.Location = new System.Drawing.Point(0, 0);
             this.panelPreview.Name = "panelPreview";
             this.panelPreview.Size = new System.Drawing.Size(448, 372);
             this.panelPreview.TabIndex = 0;
             this.panelPreview.Paint += new System.Windows.Forms.PaintEventHandler(this.panelPreview_Paint);
+            this.panelPreview.MouseDown += new System.Windows.Forms.MouseEventHandler(this.panelPreview_MouseDown);
+            this.panelPreview.MouseMove += new System.Windows.Forms.MouseEventHandler(this.panelPreview_MouseMove);
+            this.panelPreview.MouseUp += new System.Windows.Forms.MouseEventHandler(this.panelPreview_MouseUp);
             // 
             // splitContainerMain
             // 
@@ -328,7 +331,8 @@
             this.toolStripButtonFrameRight,
             this.toolStripSeparator3,
             this.toolStripButtonFrameCopy,
-            this.toolStripButtonFramePaste});
+            this.toolStripButtonFramePaste,
+            this.toolStripButtonOffsetFrames});
             this.toolStrip1.Location = new System.Drawing.Point(0, 347);
             this.toolStrip1.Name = "toolStrip1";
             this.toolStrip1.Size = new System.Drawing.Size(448, 25);
@@ -433,6 +437,17 @@
             this.toolStripButtonFramePaste.ToolTipText = "Paste";
             this.toolStripButtonFramePaste.Click += new System.EventHandler(this.toolStripButtonFramePaste_Click);
             // 
+            // toolStripButtonOffsetFrames
+            // 
+            this.toolStripButtonOffsetFrames.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Image;
+            this.toolStripButtonOffsetFrames.Image = global::HatchAnimEditor.Properties.Resources.offset;
+            this.toolStripButtonOffsetFrames.ImageTransparentColor = System.Drawing.Color.Magenta;
+            this.toolStripButtonOffsetFrames.Name = "toolStripButtonOffsetFrames";
+            this.toolStripButtonOffsetFrames.Size = new System.Drawing.Size(23, 22);
+            this.toolStripButtonOffsetFrames.Text = "toolStripButton8";
+            this.toolStripButtonOffsetFrames.ToolTipText = "Offset Frames";
+            this.toolStripButtonOffsetFrames.Click += new System.EventHandler(this.toolStripButtonOffsetFrames_Click);
+            // 
             // listViewFrames
             // 
             this.listViewFrames.Alignment = System.Windows.Forms.ListViewAlignment.Left;
@@ -449,7 +464,6 @@
             this.listViewFrames.View = System.Windows.Forms.View.Tile;
             this.listViewFrames.DrawItem += new System.Windows.Forms.DrawListViewItemEventHandler(this.listView1_DrawItem);
             this.listViewFrames.SelectedIndexChanged += new System.EventHandler(this.listView1_SelectedIndexChanged);
-            this.listViewFrames.KeyDown += new System.Windows.Forms.KeyEventHandler(this.listViewFrames_KeyDown);
             // 
             // splitContainerFrame
             // 
@@ -1140,20 +1154,11 @@
             // importToolStripMenuItem
             // 
             this.importToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
-            this.importGMSPRToolStripMenuItem,
             this.importAsepriteToolStripMenuItem,
             this.importGIFToolStripMenuItem});
             this.importToolStripMenuItem.Name = "importToolStripMenuItem";
             this.importToolStripMenuItem.Size = new System.Drawing.Size(55, 20);
             this.importToolStripMenuItem.Text = "Import";
-            // 
-            // importGMSPRToolStripMenuItem
-            // 
-            this.importGMSPRToolStripMenuItem.Enabled = false;
-            this.importGMSPRToolStripMenuItem.Name = "importGMSPRToolStripMenuItem";
-            this.importGMSPRToolStripMenuItem.Size = new System.Drawing.Size(165, 22);
-            this.importGMSPRToolStripMenuItem.Text = "Import GMSPR...";
-            this.importGMSPRToolStripMenuItem.Click += new System.EventHandler(this.importGMSPRToolStripMenuItem_Click);
             // 
             // importAsepriteToolStripMenuItem
             // 
@@ -1183,7 +1188,6 @@
             this.Name = "HatchAnimationEditor";
             this.Text = "Hatch Animation Editor";
             this.ResizeEnd += new System.EventHandler(this.Form1_ResizeEnd);
-            this.KeyDown += new System.Windows.Forms.KeyEventHandler(this.AnimationEditor_KeyDown);
             this.Closing += new System.ComponentModel.CancelEventHandler(this.AnimationEditor_Closing);
             this.Resize += new System.EventHandler(this.Form1_Resize);
             this.splitContainerMain.Panel1.ResumeLayout(false);
@@ -1299,6 +1303,7 @@
         private System.Windows.Forms.ToolStripSeparator toolStripSeparator3;
         private System.Windows.Forms.ToolStripButton toolStripButtonFrameCopy;
         private System.Windows.Forms.ToolStripButton toolStripButtonFramePaste;
+        private System.Windows.Forms.ToolStripButton toolStripButtonOffsetFrames;
         private System.Windows.Forms.ToolStripMenuItem spritesheetListEditorToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem viewToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem showHideToolStripMenuItem;
@@ -1309,7 +1314,6 @@
         private System.Windows.Forms.ToolStripMenuItem zoomOutToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem resetZoomToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem importToolStripMenuItem;
-        private System.Windows.Forms.ToolStripMenuItem importGMSPRToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem importAsepriteToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem importGIFToolStripMenuItem;
         private System.Windows.Forms.ToolStripButton toolStripButtonEntryUp;

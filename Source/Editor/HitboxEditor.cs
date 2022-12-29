@@ -13,9 +13,9 @@ namespace HatchAnimEditor {
             InitializeComponent();
         }
 
-        public List<int> newHitboxPos = new List<int>();
-        public bool modified = false;
-        public bool reorder = false;
+        public List<int> NewHitboxPos = new List<int>();
+        public bool Modified = false;
+        public bool Reorder = false;
         
         private void listBoxHitboxes_DrawItem(object sender, DrawItemEventArgs e) {
             bool isSelected = ((e.State & DrawItemState.Selected) == DrawItemState.Selected);
@@ -57,8 +57,8 @@ namespace HatchAnimEditor {
         private void toolStripButtonAdd_Click(object sender, EventArgs e) {
             listBoxHitboxes.Items.Add("New Hitbox");
 
-            modified = true;
-            newHitboxPos.Add(0); // Doesn't matter, because it's a new hitbox.
+            Modified = true;
+            NewHitboxPos.Add(0); // Doesn't matter, because it's a new hitbox.
         }
 
         private void toolStripButtonDelete_Click(object sender, EventArgs e) {
@@ -66,12 +66,12 @@ namespace HatchAnimEditor {
                 if (listBoxHitboxes.SelectedIndices.Contains(i)) {
                     listBoxHitboxes.Items.RemoveAt(i);
 
-                    newHitboxPos[i] = -1; // Considered deleted
-                    modified = true;
-                    reorder = true;
+                    NewHitboxPos[i] = -1; // Considered deleted
+                    Modified = true;
+                    Reorder = true;
 
-                    for (int j = i + 1; j < newHitboxPos.Count; j++)
-                        newHitboxPos[j]--;
+                    for (int j = i + 1; j < NewHitboxPos.Count; j++)
+                        NewHitboxPos[j]--;
                 }
             }
         }

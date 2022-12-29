@@ -11,75 +11,16 @@ using System.Windows.Forms;
 
 namespace HatchAnimEditor {
     public partial class AnimationEditor : Form {
-
-        public class SprFrm {
-            public int    Index = 0;
-            public Sprite Spr = null;
-            public SprFrm(int i, Sprite s) {
-                Index = i;
-                Spr = s;
-            }
-        }
-
-        public class SprAnim {
-            public string Name = "Anim";
-            public int FrameLoop = 0;
-            public int FrameSpeed = 1;
-            public int FrameDuration = 1;
-            public List<SprFrm> Frames = new List<SprFrm>();
-            public List<FrameAlt> FrameAlterations = new List<FrameAlt>();
-
-            public static SprAnim GetSpan(Sprite spr, string name, int frameDur, int from, int to, int fl) {
-                SprAnim sprAnim = new SprAnim();
-                sprAnim.Name = name;
-                sprAnim.FrameDuration = frameDur;
-                sprAnim.FrameLoop = fl;
-                sprAnim.FrameSpeed = 1;
-                for (int i = from; i <= to; i++) {
-                    sprAnim.Frames.Add(new SprFrm(i, spr));
-                }
-                return sprAnim;
-            }
-
-            public static SprAnim WrapSprAnim(string name, int frameDur, SprAnim o) {
-                SprAnim sprAnim = new SprAnim();
-                sprAnim.Name = name;
-                sprAnim.FrameDuration = frameDur;
-                sprAnim.FrameLoop = o.FrameLoop;
-                sprAnim.FrameSpeed = 1;
-                sprAnim.Frames = new List<SprFrm>(o.Frames);
-                return sprAnim;
-            }
-            public static SprAnim WrapSprAnim(string name, SprAnim o) {
-                SprAnim sprAnim = new SprAnim();
-                sprAnim.Name = name;
-                sprAnim.FrameDuration = o.FrameDuration;
-                sprAnim.FrameLoop = o.FrameLoop;
-                sprAnim.FrameSpeed = 1;
-                sprAnim.Frames = new List<SprFrm>(o.Frames);
-                return sprAnim;
-            }
-        }
-
-        public class SpriteFrame {
-            public short X = -100;
-            public short Y = -100;
-            public ushort W = 0;
-            public ushort H = 0;
-            public short BoxX = -100;
-            public short BoxY = -100;
-            public int Index = -1;
-            public Sprite Parent = null;
-        }
-
-        public class Sprite {
-            public string Name = "";
-            public List<SpriteFrame> Frames = new List<SpriteFrame>();
-            public List<SprAnim> Anim = new List<SprAnim>();
-        }
+        Point previousMousePos;
 
         public AnimationEditor() {
             InitializeComponent();
+
+            this.AllowDrop = true;
+            this.DragEnter += new DragEventHandler(this.AnimationEditor_DragEnter);
+            this.DragDrop += new DragEventHandler(this.AnimationEditor_DragDrop);
+
+            previousMousePos = MousePosition;
 
             splitContainer2.SplitterWidth = 1;
             splitContainerMain.SplitterWidth = 1;
@@ -624,79 +565,6 @@ namespace HatchAnimEditor {
 
         public List<Bitmap> spriteSheets = new List<Bitmap>();
 
-        public int MaxX = 0;
-        public int MaxY = 0;
-        public short NextX = 0;
-        public short NextY = 0;
-        public short PackingSpace = 1;
-
-        bool BoxCollide(List<SpriteFrame> spriteFrames, SpriteFrame spriteFrame, int x, int y) {
-            for (var i = 0; i < spriteFrames.Count; i++) {
-                var s2 = spriteFrames[i];
-                if (s2 == spriteFrame)
-                    continue;
-
-                if (s2.BoxX < 0)
-                    continue;
-
-                if (x < s2.BoxX + s2.W + PackingSpace &&
-                    x + spriteFrame.W + PackingSpace >= s2.BoxX &&
-                    y < s2.BoxY + s2.H + PackingSpace &&
-                    y + spriteFrame.H + PackingSpace >= s2.BoxY)
-                    return true;
-            }
-
-            return false;
-        }
-        bool PlaceBox(List<SpriteFrame> spriteFrames, SpriteFrame box, int maxX, int maxy) {
-            for (int y = PackingSpace; y < maxy; y += 1) {
-                for (int x = PackingSpace; x < maxX - box.W - PackingSpace; x += 1) {
-                    if (!BoxCollide(spriteFrames, box, x, y)) {
-                        box.BoxX = (short)x;
-                        box.BoxY = (short)y;
-                        return true;
-                    }
-                }
-            }
-            return false;
-        }
-        bool PackBoxes(List<SpriteFrame> spriteFrames, SpriteFrame box) {
-            if (MaxX == 0) {
-                box.BoxX = NextX;
-                box.BoxY = NextY;
-                NextX += (short)(box.W + PackingSpace);
-            }
-            else {
-                // if we can place the item, we move to the next row
-                if (!PlaceBox(spriteFrames, box, MaxX, MaxY)) {
-                    // Can't fit on the current row, let's move to the next
-                    if (NextX + box.W > MaxX) {
-                        NextY = (short)MaxY;
-                        NextX = PackingSpace;
-                    }
-                    box.BoxX = NextX;
-                    box.BoxY = NextY;
-                    NextY += (short)(box.H + PackingSpace);
-                }
-            }
-
-            MaxX = Math.Max(MaxX, box.BoxX + box.W + PackingSpace);
-            MaxY = Math.Max(MaxY, box.BoxY + box.H + PackingSpace);
-
-            return true;
-        }
-
-        public class FrameAlt {
-            public List<int> Frames = new List<int>();
-            public string Property;
-            public string Value;
-            public FrameAlt(List<int> frames, string property, string value) {
-                Frames = frames;
-                Property = property;
-                Value = value;
-            }
-        }
-
         RSDKv5.Animation currentAnimation = null;
         int currentAnimationIndex = -1;
         int currentFrame = 0;
@@ -711,6 +579,8 @@ namespace HatchAnimEditor {
         bool noUpdate = false;
         bool preventChange = false;
         bool fileModified = false;
+
+        ResizableHitbox resizableHitbox = null;
 
         string GetProgramName() {
             return "Hatch Animation Editor";
@@ -825,6 +695,10 @@ namespace HatchAnimEditor {
             }
         }
 
+        bool IsAnimIndexValid() {
+            return currentAnimationIndex >= 0;
+        }
+
         void ResetUI() {
             currentAnimationIndex = -1;
             currentFrame = 0;
@@ -858,18 +732,13 @@ namespace HatchAnimEditor {
                 comboBoxTexture.SelectedIndex = 0;
 
             UpdateMainPreviewUI();
-
-            splitContainerFrame.Enabled = false;
         }
         void UpdateMainPreviewUI() {
             UpdatePreviewUI();
             UpdateFrameButtonsDock();
         }
         void UpdateFrameButtonsDock() {
-            toolStrip1.Enabled = false;
-
-            if (currentAnimation.Animations.Count > 0 && currentAnimationIndex != -1)
-                toolStrip1.Enabled = true;
+            toolStrip1.Enabled = currentAnimation.Animations.Count > 0 && IsAnimIndexValid();
         }
         // Convert the sheet to an ARGB bitmap
         Bitmap MakeSheetBitmap(string path) {
@@ -908,7 +777,7 @@ namespace HatchAnimEditor {
         void UpdatePreviewUI() {
             listViewFrames.Items.Clear();
 
-            if (currentAnimationIndex < 0) {
+            if (!IsAnimIndexValid()) {
                 comboBoxTexture.Items.Clear();
 
                 splitContainerFrame.Enabled = false;
@@ -916,7 +785,6 @@ namespace HatchAnimEditor {
                 numericUpDownSpeed.Value = 0;
                 numericUpDownLoopIndex.Value = 0;
                 comboBoxFlags.SelectedIndex = 0;
-                groupBoxFrame.Text = "Current Entry: 0 - Current Frame: 0 - Total: 0";
             } else {
                 splitContainerFrame.Enabled = true;
 
@@ -924,7 +792,6 @@ namespace HatchAnimEditor {
                 numericUpDownSpeed.Value = animationEntry.FrameSpeed;
                 numericUpDownLoopIndex.Value = animationEntry.FrameLoop;
                 comboBoxFlags.SelectedIndex = animationEntry.Unknown;
-                groupBoxFrame.Text = "Current Entry: " + currentAnimationIndex + " - Current Frame: " + currentFrame + " - Total: " + animationEntry.Frames.Count;
 
                 for (int i = 0; i < animationEntry.Frames.Count; i++) {
                     listViewFrames.Items.Add(i.ToString());
@@ -935,10 +802,15 @@ namespace HatchAnimEditor {
             UpdateHitboxList();
         }
         void UpdateHitboxList() {
+            int numBoxes = currentAnimation.CollisionBoxes.Count;
+            int lastSelected = Math.Max(comboBoxHitbox.SelectedIndex, 0);
+
             comboBoxHitbox.Items.Clear();
-            for (int i = 0; i < currentAnimation.CollisionBoxes.Count; i++) {
-                comboBoxHitbox.Items.Add(currentAnimation.CollisionBoxes[i]);
-                comboBoxHitbox.SelectedIndex = 0;
+
+            if (numBoxes > 0) {
+                for (int i = 0; i < numBoxes; i++)
+                    comboBoxHitbox.Items.Add(currentAnimation.CollisionBoxes[i]);
+                comboBoxHitbox.SelectedIndex = Math.Min(numBoxes - 1, lastSelected);
             }
         }
         // Creates the bitmap for the frame preview
@@ -1021,7 +893,7 @@ namespace HatchAnimEditor {
             return resultBitmap;
         }
         void UpdateFrameUI() {
-            if (currentAnimationIndex >= 0 && currentFrame >= 0 && currentFrame < currentAnimation.Animations[currentAnimationIndex].Frames.Count) {
+            if (IsAnimIndexValid() && currentFrame >= 0 && currentFrame < currentAnimation.Animations[currentAnimationIndex].Frames.Count) {
                 RSDKv5.Animation.Frame frame = currentAnimation.Animations[currentAnimationIndex].Frames[currentFrame];
 
                 preventChange = true;
@@ -1058,7 +930,40 @@ namespace HatchAnimEditor {
             }
 
             comboBoxHitbox_SelectedIndexChanged(null, null);
+            UpdateResizableHitbox();
             panelPreview.Refresh();
+        }
+        RSDKv5.Animation.Frame.HitBox GetCurrentHitbox() {
+            if (!IsAnimIndexValid())
+                return null;
+
+            if (currentFrame < 0 || currentFrame >= currentAnimation.Animations[currentAnimationIndex].Frames.Count)
+                return null;
+
+            int selectedHitbox = comboBoxHitbox.SelectedIndex;
+            if (selectedHitbox < 0)
+                return null;
+
+            RSDKv5.Animation.Frame frame = currentAnimation.Animations[currentAnimationIndex].Frames[currentFrame];
+            return frame.HitBoxes[selectedHitbox];
+        }
+        void UpdateResizableHitbox() {
+            if (!showHitbox) {
+                resizableHitbox = null;
+                return;
+            }
+
+            RSDKv5.Animation.Frame.HitBox hitbox = GetCurrentHitbox();
+            if (hitbox == null) {
+                resizableHitbox = null;
+                return;
+            }
+
+            Rectangle rect = new Rectangle(hitbox.Left, hitbox.Top, hitbox.Right - hitbox.Left, hitbox.Bottom - hitbox.Top);
+            if (resizableHitbox == null)
+                resizableHitbox = new ResizableHitbox(rect);
+            else
+                resizableHitbox.Update(rect);
         }
         void UpdateAnimationListUI() {
             if (listBoxAnimations.Items.Count != currentAnimation.Animations.Count) {
@@ -1119,11 +1024,34 @@ namespace HatchAnimEditor {
             return byteStream.ToArray();
         }
 
+        private void paintRectNoFill(Graphics g, Rectangle rect, SolidBrush color) {
+            g.FillRectangle(color, rect.Left, rect.Top, rect.Width, zoom);
+            g.FillRectangle(color, rect.Left, rect.Top + rect.Height, rect.Width, zoom);
+            g.FillRectangle(color, rect.Left, rect.Top, zoom, rect.Height);
+            g.FillRectangle(color, rect.Left + rect.Width, rect.Top, zoom, rect.Height + zoom);
+        }
+        private void paintRectNoFillDashed(Graphics g, Rectangle rect, SolidBrush color) {
+            Pen pen = new Pen(color, zoom);
+            float[] pattern = { 4, 2 };
+            pen.DashPattern = pattern;
+
+            g.DrawLine(pen, new Point(rect.Left, rect.Top), new Point(rect.Right, rect.Top));
+            g.DrawLine(pen, new Point(rect.Left, rect.Bottom), new Point(rect.Right, rect.Bottom));
+            g.DrawLine(pen, new Point(rect.Left, rect.Top), new Point(rect.Left, rect.Bottom));
+            g.DrawLine(pen, new Point(rect.Right, rect.Top), new Point(rect.Right, rect.Bottom));
+        }
+
+        private SolidBrush MakeColor(int red, int green, int blue, int alpha) {
+            return new SolidBrush(System.Drawing.Color.FromArgb(alpha, red, green, blue));
+        }
+        private SolidBrush MakeColor(int red, int green, int blue) {
+            return MakeColor(red, green, blue, 0xFF);
+        }
+
         private void panelPreview_Paint(object sender, PaintEventArgs e) {
             Graphics g = e.Graphics;
 
-            int selectedHitbox = comboBoxHitbox.SelectedIndex;
-            if (currentAnimation.Animations.Count > 0 && spriteSheets.Count > 0 && currentAnimationIndex >= 0) {
+            if (currentAnimation.Animations.Count > 0 && spriteSheets.Count > 0 && IsAnimIndexValid()) {
                 RSDKv5.Animation.AnimationEntry animationEntry = currentAnimation.Animations[currentAnimationIndex];
 
                 int frameCount = animationEntry.Frames.Count;
@@ -1138,8 +1066,8 @@ namespace HatchAnimEditor {
 
                 int w = frame.Width;
                 int h = frame.Height;
-                int x = (panelPreview.Width) / 2;
-                int y = (panelPreview.Height) / 2;
+                int x = panelPreview.Width / 2;
+                int y = panelPreview.Height / 2;
 
                 g.DrawLine(Pens.Black, x, y - h, x, y + h);
                 g.DrawLine(Pens.Black, x - w, y, x + w, y);
@@ -1151,25 +1079,132 @@ namespace HatchAnimEditor {
                 }
 
                 if (showBounds) {
-                    SolidBrush color = new SolidBrush(System.Drawing.Color.FromArgb(0xFF, 0xFF, 0x00, 0x00));
                     int left = x + (frame.CenterX - 1) * zoom;
                     int top = y + (frame.CenterY - 1) * zoom;
                     int width = (w + 1) * zoom;
                     int height = (h + 1) * zoom;
-                    g.FillRectangle(color, left, top, width, zoom);
-                    g.FillRectangle(color, left, top + height, width, zoom);
-                    g.FillRectangle(color, left, top, zoom, height);
-                    g.FillRectangle(color, left + width, top, zoom, height + zoom);
+                    paintRectNoFill(g, new Rectangle(left, top, width, height), MakeColor(0xFF, 0x00, 0x00));
                 }
 
-                if (showHitbox && selectedHitbox >= 0 && comboBoxHitbox.SelectedItem != null) {
-                    RSDKv5.Animation.Frame.HitBox hitbox = frame.HitBoxes[selectedHitbox];
-                    g.FillRectangle(new SolidBrush(System.Drawing.Color.FromArgb(0x80, 0xFF, 0xFF, 0xFF)), 
-                        x + hitbox.Left * zoom, y + hitbox.Top * zoom, (hitbox.Right - hitbox.Left) * zoom, (hitbox.Bottom - hitbox.Top) * zoom);
+                if (showHitbox && resizableHitbox != null && comboBoxHitbox.SelectedItem != null) {
+                    Rectangle hitboxRect = resizableHitbox.GetPanelHitbox(x, y, zoom);
+                    g.FillRectangle(MakeColor(0xFF, 0xFF, 0xFF, 0x80), hitboxRect);
+
+                    SolidBrush color;
+                    int highlighted = resizableHitbox.GetHighlightedHandle();
+                    int dragged = resizableHitbox.GetDraggedHandle();
+                    if (highlighted == (int)DragPoint.All) {
+                        if (dragged == highlighted)
+                            color = MakeColor(0x00, 0x00, 0x00);
+                        else
+                            color = MakeColor(0xFF, 0xFF, 0x00);
+                        paintRectNoFillDashed(g, hitboxRect, color);
+                    }
+
+                    if (highlighted != -1 && dragged != (int)DragPoint.All) {
+                        for (int i = 0; i < 8; i++) {
+                            Rectangle rect = resizableHitbox.GetPanelHandle((DragPoint)i, x, y, zoom);
+                            if (dragged == i)
+                                color = MakeColor(0x00, 0x00, 0x00);
+                            else if (highlighted == i)
+                                color = MakeColor(0xFF, 0xFF, 0x00);
+                            else
+                                color = MakeColor(0xFF, 0x00, 0x00);
+                            paintRectNoFill(g, rect, color);
+                        }
+                    }
                 }
             }
 
             listViewFrames.Refresh();
+        }
+
+        private void DoHitboxResize(Point diff) {
+            RSDKv5.Animation.Frame.HitBox hitbox = GetCurrentHitbox();
+
+            DragPoint which = (DragPoint)resizableHitbox.GetDraggedHandle();
+
+            if (diff.X == 0 && diff.Y == 0)
+                return;
+
+            switch (which) {
+                case DragPoint.TopLeft:
+                case DragPoint.LeftMiddle:
+                case DragPoint.TopMiddle:
+                    hitbox.Left += diff.X;
+                    hitbox.Top += diff.Y;
+                    break;
+                case DragPoint.TopRight:
+                case DragPoint.RightMiddle:
+                    hitbox.Right += diff.X;
+                    hitbox.Top += diff.Y;
+                    break;
+                case DragPoint.BottomLeft:
+                    hitbox.Left += diff.X;
+                    hitbox.Bottom += diff.Y;
+                    break;
+                case DragPoint.BottomRight:
+                case DragPoint.BottomMiddle:
+                    hitbox.Right += diff.X;
+                    hitbox.Bottom += diff.Y;
+                    break;
+                case DragPoint.All:
+                    hitbox.Left += diff.X;
+                    hitbox.Top += diff.Y;
+                    hitbox.Right += diff.X;
+                    hitbox.Bottom += diff.Y;
+                    break;
+                default:
+                    break;
+            }
+
+            SetFileModified();
+        }
+
+        private void panelPreview_MouseDown(object sender, MouseEventArgs e) {
+            if (resizableHitbox != null) {
+                if (resizableHitbox.CheckHandleDrag(e.Location, panelPreview.Width / 2, panelPreview.Height / 2, zoom)) {
+                    UpdateDraggedHandle(e.Location, new Point(0, 0));
+                    panelPreview.Refresh();
+                }
+            }
+
+            previousMousePos = e.Location;
+        }
+
+        private bool UpdateDraggedHandle(Point mousePos, Point mouseMovement) {
+            bool doRefresh = false;
+            int x = panelPreview.Width / 2;
+            int y = panelPreview.Height / 2;
+
+            Point diff = resizableHitbox.DoHandleDrag(mouseMovement, x, y, zoom);
+            if (diff != Point.Empty)
+                doRefresh = true;
+            if (resizableHitbox.CheckHandleHighlight(mousePos, x, y, zoom))
+                doRefresh = true;
+
+            return doRefresh;
+        }
+
+        private void panelPreview_MouseMove(object sender, MouseEventArgs e) {
+            Point mousePos = e.Location;
+            if (mousePos != previousMousePos && resizableHitbox != null) {
+                Point mouseMovement = new Point(mousePos.X - previousMousePos.X, mousePos.Y - previousMousePos.Y);
+                if (UpdateDraggedHandle(mousePos, mouseMovement))
+                    panelPreview.Refresh();
+            }
+        }
+
+        private void panelPreview_MouseUp(object sender, MouseEventArgs e) {
+            if (resizableHitbox == null)
+                return;
+
+            if (resizableHitbox.IsDragging()) {
+                DoHitboxResize(resizableHitbox.GetTotalDrag());
+                resizableHitbox.FinishHandleDrag();
+                UpdateResizableHitbox();
+                panelPreview.Refresh();
+            }
         }
 
         private void listBoxAnimations_DrawItem(object sender, DrawItemEventArgs e) {
@@ -1250,7 +1285,7 @@ namespace HatchAnimEditor {
             Graphics g = e.Graphics;
 
             if (currentAnimation.Animations.Count <= 0) return;
-            if (currentAnimationIndex < 0) return;
+            if (!IsAnimIndexValid()) return;
 
             g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.None;
@@ -1287,7 +1322,6 @@ namespace HatchAnimEditor {
                         x += (e.Bounds.Width - sw) / 2;
                         y += (e.Bounds.Height - sh) / 2;
 
-                        // BUGFIX: Avoids an exception under Mono
                         if (sw > 0 && sh > 0)
                             g.DrawImage(bitmap, new Rectangle(x, y, sw, sh), frame.X, frame.Y, w, h, GraphicsUnit.Pixel);
                     }
@@ -1331,7 +1365,7 @@ namespace HatchAnimEditor {
 
             RSDKv5.Animation.AnimationEntry animation = new RSDKv5.Animation.AnimationEntry(newAnimName);
 
-            if (currentAnimationIndex == -1) {
+            if (!IsAnimIndexValid()) {
                 currentAnimation.Animations.Add(animation);
                 currentAnimationIndex = currentAnimation.Animations.Count - 1;
             }
@@ -1630,27 +1664,25 @@ namespace HatchAnimEditor {
 
             for (int i = 0; i < currentAnimation.CollisionBoxes.Count; i++) {
                 hitboxEditor.listBoxHitboxes.Items.Add(currentAnimation.CollisionBoxes[i]);
-                hitboxEditor.newHitboxPos.Add(i);
+                hitboxEditor.NewHitboxPos.Add(i);
             }
 
             if (hitboxEditor.ShowDialog() == DialogResult.OK) {
                 if (comboBoxHitbox.Items.Count > 0)
                     comboBoxHitbox.SelectedIndex = 0;
 
-                if (hitboxEditor.modified) {
+                if (hitboxEditor.Modified) {
                     currentAnimation.CollisionBoxes.Clear();
-                    for (int i = 0; i < hitboxEditor.listBoxHitboxes.Items.Count; i++) {
+                    for (int i = 0; i < hitboxEditor.listBoxHitboxes.Items.Count; i++)
                         currentAnimation.CollisionBoxes.Add((string)hitboxEditor.listBoxHitboxes.Items[i]);
-                    }
 
-                    if (hitboxEditor.reorder)
-                        ReorderHitboxes(hitboxEditor.newHitboxPos);
+                    if (hitboxEditor.Reorder)
+                        ReorderHitboxes(hitboxEditor.NewHitboxPos);
 
                     for (int a = 0; a < currentAnimation.Animations.Count; a++) {
                         for (int f = 0; f < currentAnimation.Animations[a].Frames.Count; f++) {
-                            for (int h = currentAnimation.Animations[a].Frames[f].HitBoxes.Count; h < currentAnimation.CollisionBoxes.Count; h++) {
+                            for (int h = currentAnimation.Animations[a].Frames[f].HitBoxes.Count; h < currentAnimation.CollisionBoxes.Count; h++)
                                 currentAnimation.Animations[a].Frames[f].HitBoxes.Add(new RSDKv5.Animation.Frame.HitBox());
-                            }
                         }
                     }
 
@@ -1659,12 +1691,10 @@ namespace HatchAnimEditor {
                     SetFileModified();
                 }
 
-                if (currentAnimation.CollisionBoxes.Count == 0) {
-                    numericUpDownHitboxLeft.Enabled = numericUpDownHitboxRight.Enabled = numericUpDownHitboxTop.Enabled = numericUpDownHitboxBottom.Enabled = false;
-                }
-                else {
-                    numericUpDownHitboxLeft.Enabled = numericUpDownHitboxRight.Enabled = numericUpDownHitboxTop.Enabled = numericUpDownHitboxBottom.Enabled = true;
-                }
+                numericUpDownHitboxLeft.Enabled =
+                numericUpDownHitboxRight.Enabled =
+                numericUpDownHitboxTop.Enabled =
+                numericUpDownHitboxBottom.Enabled = currentAnimation.CollisionBoxes.Count != 0;
             }
         }
 
@@ -1692,7 +1722,7 @@ namespace HatchAnimEditor {
 
         // Thing
         private void numericUpDownSpeed_ValueChanged(object sender, EventArgs e) {
-            if (currentAnimationIndex == -1) return;
+            if (!IsAnimIndexValid()) return;
             if (currentAnimation.Animations.Count == 0) return;
             RSDKv5.Animation.AnimationEntry animationEntry = currentAnimation.Animations[currentAnimationIndex];
             if (animationEntry.FrameSpeed != (int)numericUpDownSpeed.Value)
@@ -1700,7 +1730,7 @@ namespace HatchAnimEditor {
             animationEntry.FrameSpeed = (int)numericUpDownSpeed.Value;
         }
         private void numericUpDownLoopIndex_ValueChanged(object sender, EventArgs e) {
-            if (currentAnimationIndex == -1) return;
+            if (!IsAnimIndexValid()) return;
             if (currentAnimation.Animations.Count == 0) return;
             RSDKv5.Animation.AnimationEntry animationEntry = currentAnimation.Animations[currentAnimationIndex];
             if (animationEntry.FrameLoop != (int)numericUpDownLoopIndex.Value)
@@ -1708,7 +1738,7 @@ namespace HatchAnimEditor {
             animationEntry.FrameLoop = (int)numericUpDownLoopIndex.Value;
         }
         private void comboBoxFlags_SelectedIndexChanged(object sender, EventArgs e) {
-            if (currentAnimationIndex == -1) return;
+            if (!IsAnimIndexValid()) return;
             if (currentAnimation.Animations.Count == 0) return;
             RSDKv5.Animation.AnimationEntry animationEntry = currentAnimation.Animations[currentAnimationIndex];
             if (animationEntry.Unknown != (int)comboBoxFlags.SelectedIndex)
@@ -1718,7 +1748,7 @@ namespace HatchAnimEditor {
         
         // Comboboxes
         private void comboBoxTexture_SelectedIndexChanged(object sender, EventArgs e) {
-            if (currentAnimationIndex == -1) return;
+            if (!IsAnimIndexValid()) return;
             if (currentAnimation.Animations.Count == 0) return;
             if (currentAnimation.Animations[currentAnimationIndex].Frames.Count == 0) return;
             if (currentAnimation.SpriteSheets.Count == 0) return;
@@ -1741,7 +1771,7 @@ namespace HatchAnimEditor {
             numericUpDownHitboxLeft.Value = numericUpDownHitboxRight.Value = numericUpDownHitboxTop.Value = numericUpDownHitboxBottom.Value = 0;
         }
         private void comboBoxHitbox_SelectedIndexChanged(object sender, EventArgs e) {
-            if (currentAnimationIndex == -1 || currentAnimation.Animations.Count == 0) {
+            if (!IsAnimIndexValid() || currentAnimation.Animations.Count == 0) {
                 ClearHitboxCombo();
                 return;
             }
@@ -1770,7 +1800,7 @@ namespace HatchAnimEditor {
 
         // Hitbox Rectangle
         private void numericUpDownHitboxLeft_ValueChanged(object sender, EventArgs e) {
-            if (currentAnimationIndex < 0) return;
+            if (!IsAnimIndexValid()) return;
             if (comboBoxHitbox.SelectedIndex < 0) return;
             if (currentAnimation.Animations.Count == 0) return;
             if (currentAnimation.Animations[currentAnimationIndex].Frames.Count == 0) return;
@@ -1783,6 +1813,7 @@ namespace HatchAnimEditor {
                         if (frame.HitBoxes[comboBoxHitbox.SelectedIndex].Left != (int)numericUpDownHitboxLeft.Value)
                             SetFileModified();
                         frame.HitBoxes[comboBoxHitbox.SelectedIndex].Left = (int)numericUpDownHitboxLeft.Value;
+                        UpdateResizableHitbox();
                         panelPreview.Refresh();
                     }
                 }
@@ -1792,11 +1823,12 @@ namespace HatchAnimEditor {
                 if (frame.HitBoxes[comboBoxHitbox.SelectedIndex].Left != (int)numericUpDownHitboxLeft.Value)
                     SetFileModified();
                 frame.HitBoxes[comboBoxHitbox.SelectedIndex].Left = (int)numericUpDownHitboxLeft.Value;
+                UpdateResizableHitbox();
                 panelPreview.Refresh();
             }
         }
         private void numericUpDownHitboxTop_ValueChanged(object sender, EventArgs e) {
-            if (currentAnimationIndex < 0) return;
+            if (!IsAnimIndexValid()) return;
             if (comboBoxHitbox.SelectedIndex < 0) return;
             if (currentAnimation.Animations.Count == 0) return;
             if (currentAnimation.Animations[currentAnimationIndex].Frames.Count == 0) return;
@@ -1809,6 +1841,7 @@ namespace HatchAnimEditor {
                         if (frame.HitBoxes[comboBoxHitbox.SelectedIndex].Top != (int)numericUpDownHitboxTop.Value)
                             SetFileModified();
                         frame.HitBoxes[comboBoxHitbox.SelectedIndex].Top = (int)numericUpDownHitboxTop.Value;
+                        UpdateResizableHitbox();
                         panelPreview.Refresh();
                     }
                 }
@@ -1818,11 +1851,12 @@ namespace HatchAnimEditor {
                 if (frame.HitBoxes[comboBoxHitbox.SelectedIndex].Top != (int)numericUpDownHitboxTop.Value)
                     SetFileModified();
                 frame.HitBoxes[comboBoxHitbox.SelectedIndex].Top = (int)numericUpDownHitboxTop.Value;
+                UpdateResizableHitbox();
                 panelPreview.Refresh();
             }
         }
         private void numericUpDownHitboxRight_ValueChanged(object sender, EventArgs e) {
-            if (currentAnimationIndex < 0) return;
+            if (!IsAnimIndexValid()) return;
             if (comboBoxHitbox.SelectedIndex < 0) return;
             if (currentAnimation.Animations.Count == 0) return;
             if (currentAnimation.Animations[currentAnimationIndex].Frames.Count == 0) return;
@@ -1835,6 +1869,7 @@ namespace HatchAnimEditor {
                         if (frame.HitBoxes[comboBoxHitbox.SelectedIndex].Right != (int)numericUpDownHitboxRight.Value)
                             SetFileModified();
                         frame.HitBoxes[comboBoxHitbox.SelectedIndex].Right = (int)numericUpDownHitboxRight.Value;
+                        UpdateResizableHitbox();
                         panelPreview.Refresh();
                     }
                 }
@@ -1844,11 +1879,12 @@ namespace HatchAnimEditor {
                 if (frame.HitBoxes[comboBoxHitbox.SelectedIndex].Right != (int)numericUpDownHitboxRight.Value)
                     SetFileModified();
                 frame.HitBoxes[comboBoxHitbox.SelectedIndex].Right = (int)numericUpDownHitboxRight.Value;
+                UpdateResizableHitbox();
                 panelPreview.Refresh();
             }
         }
         private void numericUpDownHitboxBottom_ValueChanged(object sender, EventArgs e) {
-            if (currentAnimationIndex < 0) return;
+            if (!IsAnimIndexValid()) return;
             if (comboBoxHitbox.SelectedIndex < 0) return;
             if (currentAnimation.Animations.Count == 0) return;
             if (currentAnimation.Animations[currentAnimationIndex].Frames.Count == 0) return;
@@ -1861,6 +1897,7 @@ namespace HatchAnimEditor {
                         if (frame.HitBoxes[comboBoxHitbox.SelectedIndex].Bottom != (int)numericUpDownHitboxBottom.Value)
                             SetFileModified();
                         frame.HitBoxes[comboBoxHitbox.SelectedIndex].Bottom = (int)numericUpDownHitboxBottom.Value;
+                        UpdateResizableHitbox();
                         panelPreview.Refresh();
                     }
                 }
@@ -1870,6 +1907,7 @@ namespace HatchAnimEditor {
                 if (frame.HitBoxes[comboBoxHitbox.SelectedIndex].Bottom != (int)numericUpDownHitboxBottom.Value)
                     SetFileModified();
                 frame.HitBoxes[comboBoxHitbox.SelectedIndex].Bottom = (int)numericUpDownHitboxBottom.Value;
+                UpdateResizableHitbox();
                 panelPreview.Refresh();
             }
         }
@@ -1913,198 +1951,197 @@ namespace HatchAnimEditor {
             if (preventChange) return;
             if (currentAnimation.Animations.Count == 0) return;
             if (currentAnimation.Animations[currentAnimationIndex].Frames.Count == 0) return;
+            if (!IsAnimIndexValid()) return;
 
             bool modified = false;
 
-            if (currentAnimationIndex >= 0) {
-                if (!absolute) {
-                    RSDKv5.Animation.Frame frame = currentAnimation.Animations[currentAnimationIndex].Frames[currentFrame];
-                    switch (id) {
-                        case FrameProperty.Left:
-                            value -= frame.X;
-                            break;
-                        case FrameProperty.Top:
-                            value -= frame.Y;
-                            break;
-                        case FrameProperty.Width:
-                            value -= frame.Width;
-                            break;
-                        case FrameProperty.Height:
-                            value -= frame.Height;
-                            break;
-                        case FrameProperty.CenterX:
-                            value -= frame.CenterX;
-                            break;
-                        case FrameProperty.CenterY:
-                            value -= frame.CenterY;
-                            break;
-                        case FrameProperty.ID:
-                            value -= frame.ID;
-                            break;
-                        case FrameProperty.Duration:
-                            value -= frame.Duration;
-                            break;
+            if (!absolute) {
+                RSDKv5.Animation.Frame frame = currentAnimation.Animations[currentAnimationIndex].Frames[currentFrame];
+                switch (id) {
+                    case FrameProperty.Left:
+                        value -= frame.X;
+                        break;
+                    case FrameProperty.Top:
+                        value -= frame.Y;
+                        break;
+                    case FrameProperty.Width:
+                        value -= frame.Width;
+                        break;
+                    case FrameProperty.Height:
+                        value -= frame.Height;
+                        break;
+                    case FrameProperty.CenterX:
+                        value -= frame.CenterX;
+                        break;
+                    case FrameProperty.CenterY:
+                        value -= frame.CenterY;
+                        break;
+                    case FrameProperty.ID:
+                        value -= frame.ID;
+                        break;
+                    case FrameProperty.Duration:
+                        value -= frame.Duration;
+                        break;
+                }
+            }
+
+            if (listViewFrames.SelectedIndices.Count > 1 && !solo) {
+                RSDKv5.Animation.AnimationEntry anim = currentAnimation.Animations[currentAnimationIndex];
+
+                for (int i = 0; i < anim.Frames.Count; i++) {
+                    if (listViewFrames.SelectedIndices.Contains(i)) {
+                        RSDKv5.Animation.Frame frame = currentAnimation.Animations[currentAnimationIndex].Frames[i];
+
+                        if (absolute) {
+                            switch (id) {
+                                case FrameProperty.Left:
+                                    modified = (frame.X != value);
+                                    frame.X = value;
+                                    break;
+                                case FrameProperty.Top:
+                                    modified = (frame.Y != value);
+                                    frame.Y = value;
+                                    break;
+                                case FrameProperty.Width:
+                                    modified = (frame.Width != value);
+                                    frame.Width = value;
+                                    break;
+                                case FrameProperty.Height:
+                                    modified = (frame.Height != value);
+                                    frame.Height = value;
+                                    break;
+                                case FrameProperty.CenterX:
+                                    modified = (frame.CenterX != value);
+                                    frame.CenterX = value;
+                                    break;
+                                case FrameProperty.CenterY:
+                                    modified = (frame.CenterY != value);
+                                    frame.CenterY = value;
+                                    break;
+                                case FrameProperty.ID:
+                                    modified = (frame.ID != value);
+                                    frame.ID = value;
+                                    break;
+                                case FrameProperty.Duration:
+                                    modified = (frame.Duration != value);
+                                    frame.Duration = value;
+                                    break;
+                            }
+                        }
+                        else {
+                            modified = (value != 0);
+
+                            switch (id) {
+                                case FrameProperty.Left:
+                                    frame.X += value;
+                                    break;
+                                case FrameProperty.Top:
+                                    frame.Y += value;
+                                    break;
+                                case FrameProperty.Width:
+                                    frame.Width += value;
+                                    break;
+                                case FrameProperty.Height:
+                                    frame.Height += value;
+                                    break;
+                                case FrameProperty.CenterX:
+                                    frame.CenterX += value;
+                                    break;
+                                case FrameProperty.CenterY:
+                                    frame.CenterY += value;
+                                    break;
+                                case FrameProperty.ID:
+                                    frame.ID += value;
+                                    break;
+                                case FrameProperty.Duration:
+                                    frame.Duration += value;
+                                    break;
+                            }
+                        }
+
+                        panelPreview.Refresh();
                     }
                 }
+            }
+            else {
+                RSDKv5.Animation.Frame frame = currentAnimation.Animations[currentAnimationIndex].Frames[currentFrame];
 
-                if (listViewFrames.SelectedIndices.Count > 1 && !solo) {
-                    RSDKv5.Animation.AnimationEntry anim = currentAnimation.Animations[currentAnimationIndex];
-                    
-                    for (int i = 0; i < anim.Frames.Count; i++) {
-                        if (listViewFrames.SelectedIndices.Contains(i)) {
-                            RSDKv5.Animation.Frame frame = currentAnimation.Animations[currentAnimationIndex].Frames[i];
-
-                            if (absolute) {
-                                switch (id) {
-                                    case FrameProperty.Left:
-                                        modified = (frame.X != value);
-                                        frame.X = value;
-                                        break;
-                                    case FrameProperty.Top:
-                                        modified = (frame.Y != value);
-                                        frame.Y = value;
-                                        break;
-                                    case FrameProperty.Width:
-                                        modified = (frame.Width != value);
-                                        frame.Width = value;
-                                        break;
-                                    case FrameProperty.Height:
-                                        modified = (frame.Height != value);
-                                        frame.Height = value;
-                                        break;
-                                    case FrameProperty.CenterX:
-                                        modified = (frame.CenterX != value);
-                                        frame.CenterX = value;
-                                        break;
-                                    case FrameProperty.CenterY:
-                                        modified = (frame.CenterY != value);
-                                        frame.CenterY = value;
-                                        break;
-                                    case FrameProperty.ID:
-                                        modified = (frame.ID != value);
-                                        frame.ID = value;
-                                        break;
-                                    case FrameProperty.Duration:
-                                        modified = (frame.Duration != value);
-                                        frame.Duration = value;
-                                        break;
-                                }
-                            }
-                            else {
-                                modified = (value != 0);
-
-                                switch (id) {
-                                    case FrameProperty.Left:
-                                        frame.X += value;
-                                        break;
-                                    case FrameProperty.Top:
-                                        frame.Y += value;
-                                        break;
-                                    case FrameProperty.Width:
-                                        frame.Width += value;
-                                        break;
-                                    case FrameProperty.Height:
-                                        frame.Height += value;
-                                        break;
-                                    case FrameProperty.CenterX:
-                                        frame.CenterX += value;
-                                        break;
-                                    case FrameProperty.CenterY:
-                                        frame.CenterY += value;
-                                        break;
-                                    case FrameProperty.ID:
-                                        frame.ID += value;
-                                        break;
-                                    case FrameProperty.Duration:
-                                        frame.Duration += value;
-                                        break;
-                                }
-                            }
-
-                            panelPreview.Refresh();
-                        }
+                if (absolute) {
+                    switch (id) {
+                        case FrameProperty.Left:
+                            modified = (frame.X != value);
+                            frame.X = value;
+                            break;
+                        case FrameProperty.Top:
+                            modified = (frame.Y != value);
+                            frame.Y = value;
+                            break;
+                        case FrameProperty.Width:
+                            modified = (frame.Width != value);
+                            frame.Width = value;
+                            break;
+                        case FrameProperty.Height:
+                            modified = (frame.Height != value);
+                            frame.Height = value;
+                            break;
+                        case FrameProperty.CenterX:
+                            modified = (frame.CenterX != value);
+                            frame.CenterX = value;
+                            break;
+                        case FrameProperty.CenterY:
+                            modified = (frame.CenterY != value);
+                            frame.CenterY = value;
+                            break;
+                        case FrameProperty.ID:
+                            modified = (frame.ID != value);
+                            frame.ID = value;
+                            break;
+                        case FrameProperty.Duration:
+                            modified = (frame.Duration != value);
+                            frame.Duration = value;
+                            break;
                     }
                 }
                 else {
-                    RSDKv5.Animation.Frame frame = currentAnimation.Animations[currentAnimationIndex].Frames[currentFrame];
+                    modified = (value != 0);
 
-                    if (absolute) {
-                        switch (id) {
-                            case FrameProperty.Left:
-                                modified = (frame.X != value);
-                                frame.X = value;
-                                break;
-                            case FrameProperty.Top:
-                                modified = (frame.Y != value);
-                                frame.Y = value;
-                                break;
-                            case FrameProperty.Width:
-                                modified = (frame.Width != value);
-                                frame.Width = value;
-                                break;
-                            case FrameProperty.Height:
-                                modified = (frame.Height != value);
-                                frame.Height = value;
-                                break;
-                            case FrameProperty.CenterX:
-                                modified = (frame.CenterX != value);
-                                frame.CenterX = value;
-                                break;
-                            case FrameProperty.CenterY:
-                                modified = (frame.CenterY != value);
-                                frame.CenterY = value;
-                                break;
-                            case FrameProperty.ID:
-                                modified = (frame.ID != value);
-                                frame.ID = value;
-                                break;
-                            case FrameProperty.Duration:
-                                modified = (frame.Duration != value);
-                                frame.Duration = value;
-                                break;
-                        }
+                    switch (id) {
+                        case FrameProperty.Left:
+                            frame.X += value;
+                            break;
+                        case FrameProperty.Top:
+                            frame.Y += value;
+                            break;
+                        case FrameProperty.Width:
+                            frame.Width += value;
+                            break;
+                        case FrameProperty.Height:
+                            frame.Height += value;
+                            break;
+                        case FrameProperty.CenterX:
+                            frame.CenterX += value;
+                            break;
+                        case FrameProperty.CenterY:
+                            frame.CenterY += value;
+                            break;
+                        case FrameProperty.ID:
+                            frame.ID += value;
+                            break;
+                        case FrameProperty.Duration:
+                            frame.Duration += value;
+                            break;
                     }
-                    else {
-                        modified = (value != 0);
-
-                        switch (id) {
-                            case FrameProperty.Left:
-                                frame.X += value;
-                                break;
-                            case FrameProperty.Top:
-                                frame.Y += value;
-                                break;
-                            case FrameProperty.Width:
-                                frame.Width += value;
-                                break;
-                            case FrameProperty.Height:
-                                frame.Height += value;
-                                break;
-                            case FrameProperty.CenterX:
-                                frame.CenterX += value;
-                                break;
-                            case FrameProperty.CenterY:
-                                frame.CenterY += value;
-                                break;
-                            case FrameProperty.ID:
-                                frame.ID += value;
-                                break;
-                            case FrameProperty.Duration:
-                                frame.Duration += value;
-                                break;
-                        }
-                    }
-
-                    panelPreview.Refresh();
-
-                    if (modified)
-                        SetFileModified();
                 }
+
+                panelPreview.Refresh();
+
+                if (modified)
+                    SetFileModified();
             }
         }
 
         private void listBoxAnimations_DoubleClick(object sender, EventArgs e) {
-            if (currentAnimation.Animations.Count > 0 && spriteSheets.Count > 0 && currentAnimationIndex >= 0) {
+            if (currentAnimation.Animations.Count > 0 && IsAnimIndexValid()) {
                 RSDKv5.Animation.AnimationEntry anim = currentAnimation.Animations[currentAnimationIndex];
                 PromptDialog prompt = new PromptDialog("New name for \"" + anim.AnimName + "\"?", anim.AnimName);
                 if (prompt.ShowDialog() == DialogResult.OK) {
@@ -2117,7 +2154,7 @@ namespace HatchAnimEditor {
         }
 
         private void toolStripButtonFrameAdd_Click(object sender, EventArgs e) {
-            if (currentAnimation.Animations.Count > 0 && spriteSheets.Count > 0 && currentAnimationIndex >= 0) {
+            if (currentAnimation.Animations.Count > 0 && IsAnimIndexValid()) {
                 RSDKv5.Animation.AnimationEntry anim = currentAnimation.Animations[currentAnimationIndex];
                 RSDKv5.Animation.Frame f = new RSDKv5.Animation.Frame(32, 32);
                 f.Anim = currentAnimation;
@@ -2136,7 +2173,7 @@ namespace HatchAnimEditor {
         }
 
         private void toolStripButtonFrameDelete_Click(object sender, EventArgs e) {
-            if (currentAnimation.Animations.Count > 0 && spriteSheets.Count > 0 && currentAnimationIndex >= 0
+            if (currentAnimation.Animations.Count > 0 && IsAnimIndexValid()
             && listViewFrames.SelectedIndices.Count > 0) {
                 RSDKv5.Animation.AnimationEntry anim = currentAnimation.Animations[currentAnimationIndex];
 
@@ -2172,8 +2209,14 @@ namespace HatchAnimEditor {
             System.Windows.Forms.NumericUpDown textBox = new NumericUpDown();
             textBox.Size = new System.Drawing.Size(size.Width - 10, 23);
             textBox.Location = new System.Drawing.Point(5, 5);
-            textBox.Minimum = min;
-            textBox.Maximum = max;
+            if (min != 0 && max != 0) {
+                textBox.Minimum = min;
+                textBox.Maximum = max;
+            }
+            else {
+                textBox.Minimum = -2147483648;
+                textBox.Maximum = 2147483647;
+            }
             textBox.Value = input;
             inputBox.Controls.Add(textBox);
 
@@ -2202,7 +2245,7 @@ namespace HatchAnimEditor {
         }
 
         private void toolStripButtonFrameDuplicate_Click(object sender, EventArgs e) {
-            if (currentAnimation.Animations.Count > 0 && spriteSheets.Count > 0 && currentAnimationIndex >= 0
+            if (currentAnimation.Animations.Count > 0 && IsAnimIndexValid()
             && listViewFrames.SelectedIndices.Count > 0) {
                 RSDKv5.Animation.AnimationEntry anim = currentAnimation.Animations[currentAnimationIndex];
                 using (MemoryStream output = new MemoryStream()) {
@@ -2218,7 +2261,7 @@ namespace HatchAnimEditor {
             }
         }
         private void toolStripButtonFrameDuplicate_AltClick(object sender, EventArgs e) {
-            if (currentAnimation.Animations.Count > 0 && spriteSheets.Count > 0 && currentAnimationIndex >= 0
+            if (currentAnimation.Animations.Count > 0 && IsAnimIndexValid()
             && listViewFrames.SelectedIndices.Count > 0) {
                 RSDKv5.Animation.AnimationEntry anim = currentAnimation.Animations[currentAnimationIndex];
 
@@ -2250,8 +2293,7 @@ namespace HatchAnimEditor {
 
         private void toolStripButtonFrameLeft_Click(object sender, EventArgs e) {
             if (currentAnimation.Animations.Count <= 0) return;
-            if (spriteSheets.Count <= 0) return;
-            if (currentAnimationIndex < 0) return;
+            if (!IsAnimIndexValid()) return;
 
             if (listViewFrames.SelectedIndices.Count > 0) {
                 if (listViewFrames.SelectedIndices.Contains(0)) return;
@@ -2285,8 +2327,7 @@ namespace HatchAnimEditor {
 
         private void toolStripButtonFrameRight_Click(object sender, EventArgs e) {
             if (currentAnimation.Animations.Count <= 0) return;
-            if (spriteSheets.Count <= 0) return;
-            if (currentAnimationIndex < 0) return;
+            if (!IsAnimIndexValid()) return;
 
             RSDKv5.Animation.AnimationEntry anim = currentAnimation.Animations[currentAnimationIndex];
 
@@ -2319,7 +2360,7 @@ namespace HatchAnimEditor {
         }
 
         private void toolStripButtonFrameCopy_Click(object sender, EventArgs e) {
-            if (currentAnimation.Animations.Count > 0 && currentAnimationIndex >= 0 && listViewFrames.SelectedIndices.Count > 0) {
+            if (currentAnimation.Animations.Count > 0 && IsAnimIndexValid() && listViewFrames.SelectedIndices.Count > 0) {
                 RSDKv5.Animation.AnimationEntry anim = currentAnimation.Animations[currentAnimationIndex];
                 using (MemoryStream output = new MemoryStream()) {
                     using (Writer writer = new Writer(output)) {
@@ -2341,7 +2382,7 @@ namespace HatchAnimEditor {
             if (clipboard == null)
                 return;
 
-            if (currentAnimation.Animations.Count > 0 && currentAnimationIndex >= 0) {
+            if (currentAnimation.Animations.Count > 0 && IsAnimIndexValid()) {
                 using (MemoryStream input = new MemoryStream(clipboard)) {
                     if (listViewFrames.SelectedIndices.Count > 0) {
                         RSDKv5.Animation.AnimationEntry anim = currentAnimation.Animations[currentAnimationIndex];
@@ -2368,6 +2409,29 @@ namespace HatchAnimEditor {
 
                     SetFileModified();
                 }
+            }
+        }
+
+        private void toolStripButtonOffsetFrames_Click(object sender, EventArgs e) {
+            if (currentAnimation.Animations.Count > 0 && IsAnimIndexValid()) {
+                RSDKv5.Animation.AnimationEntry anim = currentAnimation.Animations[currentAnimationIndex];
+
+                int offsetX = 0;
+                int offsetY = 0;
+                if (ShowInputDialog(ref offsetX, "X Offset", 0, 0) != DialogResult.OK)
+                    return;
+                if (ShowInputDialog(ref offsetY, "Y Offset", 0, 0) != DialogResult.OK)
+                    return;
+
+                for (int i = 0; i < anim.Frames.Count; i++) {
+                    RSDKv5.Animation.Frame f = anim.Frames[i];
+                    f.CenterX += offsetX;
+                    f.CenterY += offsetY;
+                }
+
+                panelPreview.Refresh();
+
+                SetFileModified();
             }
         }
 
@@ -2448,18 +2512,6 @@ namespace HatchAnimEditor {
                 }
             }
         }
-        
-        private void listViewFrames_KeyDown(object sender, KeyEventArgs e) {
-
-        }
-
-        private void hitboxesToolStripMenuItem_Click(object sender, EventArgs e) {
-
-        }
-
-        private void importGMSPRToolStripMenuItem_Click(object sender, EventArgs e) {
-
-        }
 
         private void importAsepriteToolStripMenuItem_Click(object sender, EventArgs e) {
             if (!AskSaveModified())
@@ -2490,7 +2542,6 @@ namespace HatchAnimEditor {
 
         }
 
-        // BUGFIX: Update the UI, instead of clearing it
         private void zoomInToolStripMenuItem_Click(object sender, EventArgs e) {
             if (zoom < 10) {
                 zoom++;
@@ -2517,7 +2568,8 @@ namespace HatchAnimEditor {
 
         private void showHitboxToolStripMenuItem_Click(object sender, EventArgs e) {
             showHitbox = showHitboxToolStripMenuItem.Checked;
-            panelPreview.Refresh(); // BUGFIX: Refresh the preview
+            UpdateResizableHitbox();
+            panelPreview.Refresh();
         }
 
         private void showAnimationIDsToolStripMenuItem_Click(object sender, EventArgs e) {
@@ -2525,8 +2577,17 @@ namespace HatchAnimEditor {
             UpdateAnimationListUI();
         }
 
-        private void AnimationEditor_KeyDown(object sender, KeyEventArgs e) {
+        private void AnimationEditor_DragEnter(object sender, DragEventArgs e) {
+            if (e.Data.GetDataPresent(DataFormats.FileDrop))
+                e.Effect = DragDropEffects.Copy;
+        }
 
+        private void AnimationEditor_DragDrop(object sender, DragEventArgs e) {
+            if (!AskSaveModified())
+                return;
+
+            string[] files = (string[])e.Data.GetData(DataFormats.FileDrop);
+            Open(files[0]);
         }
 
         private void AnimationEditor_Closing(object sender, CancelEventArgs e) {

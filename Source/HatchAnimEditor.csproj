@@ -52,6 +52,7 @@
     <Compile Include="LittleEndian.cs" />
     <Compile Include="PathHelper.cs" />
     <Compile Include="SpritePacker.cs" />
+    <Compile Include="ResizableHitbox.cs" />
     <Compile Include="Formats\Aseprite\ASE.cs" />
     <Compile Include="Formats\RSDKv5\Animation.cs" />
     <Compile Include="Formats\RSDKv5\Reader.cs" />
@@ -238,6 +239,9 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="Resources\arrow_right.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Resources\offset.png" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>
