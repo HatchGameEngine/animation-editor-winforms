@@ -116,6 +116,9 @@ namespace HatchAnimEditor {
         public bool IsDragging() {
             return PointDragged != -1;
         }
+        public bool DidDrag() {
+            return TotalDrag.X != 0 || TotalDrag.Y != 0;
+        }
         public int GetDraggedHandle() {
             return PointDragged;
         }
