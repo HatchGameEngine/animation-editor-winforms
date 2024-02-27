@@ -450,10 +450,20 @@ namespace HatchAnimEditor {
                     spritesFolder = "";
                 }
                 else {
+                    int idx;
                     if (singleAnim)
-                        spritesFolder = Directory.GetParent(binfilename).FullName.Substring(spritesFolder.Length + 1);
-                    else
-                        spritesFolder = (binfilename).Substring(spritesFolder.Length + 1);
+                        spritesFolder = Directory.GetParent(binfilename).FullName;
+                    else {
+                        spritesFolder = binfilename;
+                        idx = spritesFolder.LastIndexOf('.');
+                        if (idx != -1) {
+                            spritesFolder = spritesFolder.Substring(0, idx);
+                        }
+                    }
+                    idx = spritesFolder.LastIndexOf(Path.DirectorySeparatorChar);
+                    if (idx != -1) {
+                        spritesFolder = spritesFolder.Substring(idx + 1);
+                    }
                 }
             }
 
