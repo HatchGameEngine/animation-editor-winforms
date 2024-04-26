@@ -485,7 +485,7 @@ namespace HatchAnimEditor {
                 string spriteSheetFilenamePath = sheetDir + "/" + filename;
                 if (sheetDir == "")
                     spriteSheetFilenamePath = filename;
-                spritesheetNames.Add(spriteSheetFilenamePath);
+                spritesheetNames.Add(spriteSheetFilenamePath.Replace('\\', '/'));
 
                 atlasIndex++;
             }
