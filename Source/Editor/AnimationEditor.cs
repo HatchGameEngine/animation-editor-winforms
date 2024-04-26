@@ -441,29 +441,21 @@ namespace HatchAnimEditor {
 
             // Save bitmaps
             List<string> spritesheetNames = new List<string>();
-            string spritesFolder = "";
+            string sheetDir = "";
             if (binfilename != "") {
-                spritesFolder = PathHelper.GetSpritesFolder(binfilename);
+                string spritesFolder = PathHelper.GetSpritesFolder(binfilename);
 
                 if (!PathHelper.EndsWith(spritesFolder, "Sprites")) {
                     Console.WriteLine("Animation file is not under a \"Sprites/\" directory!");
-                    spritesFolder = "";
                 }
                 else {
-                    int idx;
-                    if (singleAnim)
-                        spritesFolder = Directory.GetParent(binfilename).FullName;
-                    else {
-                        spritesFolder = binfilename;
-                        idx = spritesFolder.LastIndexOf('.');
-                        if (idx != -1) {
-                            spritesFolder = spritesFolder.Substring(0, idx);
-                        }
+                    sheetDir = Directory.GetParent(binfilename).FullName;
+                    if (spritesFolder.Length < sheetDir.Length) {
+                        sheetDir = sheetDir.Substring(spritesFolder.Length + 1);
+                    } else {
+                        sheetDir = ".";
                     }
-                    idx = spritesFolder.LastIndexOf(Path.DirectorySeparatorChar);
-                    if (idx != -1) {
-                        spritesFolder = spritesFolder.Substring(idx + 1);
-                    }
+                    Console.WriteLine(sheetDir);
                 }
             }
 
@@ -472,7 +464,7 @@ namespace HatchAnimEditor {
             if (!all8bpp)
                 fileExtension = ".png";
 
-            string spriteSheetFilename = spritesFolder + fileExtension;
+            string spriteSheetFilename = sheetDir + fileExtension;
             string outTileFolder = Directory.GetParent(binfilename).FullName;
 
             if (singleAnim) {
@@ -490,8 +482,8 @@ namespace HatchAnimEditor {
                 else
                     atlas.Save(Path.Combine(outTileFolder, filename));
 
-                string spriteSheetFilenamePath = spritesFolder + "/" + filename;
-                if (spritesFolder == "")
+                string spriteSheetFilenamePath = sheetDir + "/" + filename;
+                if (sheetDir == "")
                     spriteSheetFilenamePath = filename;
                 spritesheetNames.Add(spriteSheetFilenamePath);
 
