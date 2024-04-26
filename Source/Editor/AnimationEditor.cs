@@ -2573,6 +2573,19 @@ namespace HatchAnimEditor {
             }
         }
 
+        private void ShowAseExportDialog(string[] asefiles) {
+            using (SaveFileDialog sfd = new SaveFileDialog()) {
+                sfd.RestoreDirectory = true;
+                sfd.AddExtension = true;
+                sfd.Filter = "BIN Files (*.bin)|*.bin|All files (*.*)|*.*";
+                sfd.Title = "Location to save the animation files...";
+                if (sfd.ShowDialog() == DialogResult.OK) {
+                    New();
+                    ASEtoRSDK_Convert(asefiles, sfd.FileName);
+                }
+            }
+        }
+
         private void importAsepriteToolStripMenuItem_Click(object sender, EventArgs e) {
             if (!AskSaveModified())
                 return;
@@ -2584,16 +2597,7 @@ namespace HatchAnimEditor {
                 ofd.Filter = "Aseprite Files (*.ase,*.aseprite)|*.ase;*.aseprite|All files (*.*)|*.*";
                 ofd.Title = "Open Aseprite file...";
                 if (ofd.ShowDialog() == DialogResult.OK) {
-                    using (SaveFileDialog sfd = new SaveFileDialog()) {
-                        sfd.RestoreDirectory = true;
-                        sfd.AddExtension = true;
-                        sfd.Filter = "BIN Files (*.bin)|*.bin|All files (*.*)|*.*";
-                        sfd.Title = "Location to save the animation files...";
-                        if (sfd.ShowDialog() == DialogResult.OK) {
-                            New();
-                            ASEtoRSDK_Convert(ofd.FileNames, sfd.FileName);
-                        }
-                    }
+                    ShowAseExportDialog(ofd.FileNames);
                 }
             }
         }
@@ -2647,7 +2651,23 @@ namespace HatchAnimEditor {
                 return;
 
             string[] files = (string[])e.Data.GetData(DataFormats.FileDrop);
-            Open(files[0]);
+            if (files.Length < 1)
+                return;
+
+            bool doAseExport = false;
+
+            for (var i = 0; i < files.Length; i++) {
+                string extension = Path.GetExtension(files[i]);
+                if (extension == ".ase" || extension == ".aseprite") {
+                    doAseExport = true;
+                    break;
+                }
+            }
+
+            if (doAseExport)
+                ShowAseExportDialog(files);
+            else
+                Open(files[0]);
         }
 
         private void AnimationEditor_Closing(object sender, CancelEventArgs e) {
