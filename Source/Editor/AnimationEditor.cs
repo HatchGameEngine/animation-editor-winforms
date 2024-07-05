@@ -440,6 +440,8 @@ namespace HatchAnimEditor {
             if (aseList.Length != 1)
                 singleAnim = false;
 
+            string outFilename = Path.GetFileNameWithoutExtension(binfilename);
+
             string outFilenamePath = binfilename;
             string outTileFolder = Directory.GetParent(binfilename).FullName;
             if (!singleAnim)
@@ -455,7 +457,7 @@ namespace HatchAnimEditor {
                 isUnderSpritesDirectory = false;
             }
             else {
-                sheetRelFilename = Directory.GetParent(outFilenamePath).FullName;
+                sheetRelFilename = Directory.GetParent(sheetRelFilename).FullName;
                 if (spritesFolder.Length < sheetRelFilename.Length) {
                     sheetRelFilename = sheetRelFilename.Substring(spritesFolder.Length + 1);
                 }
@@ -469,23 +471,26 @@ namespace HatchAnimEditor {
             List<string> spritesheetNames = new List<string>();
 
             foreach (Bitmap atlas in bitmapAtlases) {
-                string filename = sheetRelFilename;
-                if (!isUnderSpritesDirectory)
-                    filename = "./" + Path.GetFileNameWithoutExtension(filename);
-                else
-                    filename = Path.GetFileNameWithoutExtension(filename);
-
+                string suffix;
                 if (bitmapAtlases.Count != 1)
-                    filename += (atlasIndex + fileExtension);
+                    suffix = (atlasIndex + fileExtension);
                 else
-                    filename += fileExtension;
+                    suffix = fileExtension;
 
+                string sheetFilename;
+                if (!isUnderSpritesDirectory)
+                    sheetFilename = "./" + outFilename;
+                else
+                    sheetFilename = sheetRelFilename + "/" + outFilename;
+
+                sheetFilename = sheetFilename.Replace('\\', '/') + suffix;
+                spritesheetNames.Add(sheetFilename);
+
+                string outSheetFilename = Path.Combine(outTileFolder, outFilename + suffix);
                 if (fileExtension == ".gif")
-                    atlas.Save(Path.Combine(outTileFolder, filename), ImageFormat.Gif);
+                    atlas.Save(outSheetFilename, ImageFormat.Gif);
                 else
-                    atlas.Save(Path.Combine(outTileFolder, filename));
-
-                spritesheetNames.Add(filename.Replace('\\', '/'));
+                    atlas.Save(outSheetFilename);
 
                 atlasIndex++;
             }
