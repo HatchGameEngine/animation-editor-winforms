@@ -331,8 +331,8 @@ namespace HatchAnimEditor {
             }
 
             // Package all unique frames
-            int maxSheetWidth = 512;
-            int maxSheetHeight = 512;
+            int maxSheetWidth = 16386;
+            int maxSheetHeight = 16386;
             List<SpritePacker.Package> packages = SpritePacker.PackBoxes(ref boxes, true, 8, 8, maxSheetWidth, maxSheetHeight);
 
             // Check ColorDepth
