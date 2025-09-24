@@ -76,6 +76,18 @@ namespace HatchAnimEditor {
             for (int i = 0; i < frameCount; i++) {
                 Frames.Add(new Frame(reader, this));
             }
+
+            // Resolve linked frames
+            for (int i = 0; i < frameCount; i++) {
+                Frame f = Frames[i];
+                for (int j = 0; j < LayerCount; j++) {
+                    int linkedFrameIndex = f.LinkedFrameIndices[j];
+                    if (linkedFrameIndex != -1 && linkedFrameIndex < frameCount) {
+                        Frame linkedFrame = Frames[linkedFrameIndex];
+                        Array.Copy(linkedFrame.PixelData[j], f.PixelData[j], Width * Height);
+                    }
+                }
+            }
         }
 
         public void Write(Writer writer) {
@@ -120,6 +132,7 @@ namespace HatchAnimEditor {
         public class Frame {
             public int FrameDuration;
             public List<uint[]> PixelData = new List<uint[]>();
+            public List<int> LinkedFrameIndices = new List<int>();
 
             public Frame(ASE ase) {
 
@@ -128,8 +141,6 @@ namespace HatchAnimEditor {
             public Frame(Stream stream, ASE ase) : this(new Reader(stream), ase) { }
 
             internal Frame(Reader reader, ASE ase) {
-                // PixelData = new uint[width * height];
-
                 uint frameSize = reader.ReadUInt32();
                 ushort magicNumber = reader.ReadUInt16();
                 // Console.WriteLine("magicNumber: 0x" + magicNumber.ToString("X04"));
@@ -145,6 +156,7 @@ namespace HatchAnimEditor {
 
                 for (int i = 0; i < ase.LayerCount; i++) {
                     PixelData.Add(new uint[ase.Width * ase.Height]);
+                    LinkedFrameIndices.Add(-1);
                 }
 
                 // Console.WriteLine("Frame Duration: " + FrameDuration + "ms");
@@ -208,6 +220,7 @@ namespace HatchAnimEditor {
                             ase.Layers.Add(new Layer(layerName, flags, layerType, blendMode));
 
                             PixelData.Add(new uint[ase.Width * ase.Height]);
+                            LinkedFrameIndices.Add(-1);
                             ase.LayerCount++;
                             break;
                         }
@@ -260,7 +273,7 @@ namespace HatchAnimEditor {
                                 // Linked cel
                                 case 1:
                                     ushort framePos = reader.ReadUInt16();
-                                    // Console.WriteLine("Linked (Frame Pos: " + framePos + ")");
+                                    LinkedFrameIndices[layerIndex] = (int)framePos;
                                     break;
                                 // Compressed Image
                                 case 2:
