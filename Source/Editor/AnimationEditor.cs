@@ -40,6 +40,7 @@ namespace HatchAnimEditor {
             public List<int> frameDuration;
             public bool[] frameIsLoopFrame;
             public List<SpritePacker.Rect> frameCrops;
+            public List<SpritePacker.Rect> frameSizes;
             public List<SpritePacker.Rect> frameOffsets;
             public List<SpritePacker.Rect[]> frameHitboxes;
             public List<System.Drawing.Color[]> frameBitmaps;
@@ -112,6 +113,7 @@ namespace HatchAnimEditor {
                 convert.frameASE = new List<ASE>();
                 convert.frameBitmaps = new List<System.Drawing.Color[]>();
                 convert.frameCrops = new List<SpritePacker.Rect>();
+                convert.frameSizes = new List<SpritePacker.Rect>();
                 convert.frameOffsets = new List<SpritePacker.Rect>();
                 convert.frameHitboxes = new List<SpritePacker.Rect[]>();
                 convert.frameIsLoopFrame = new bool[ase.Frames.Count];
@@ -267,10 +269,6 @@ namespace HatchAnimEditor {
                         hitbox.Height -= offsetY;
                         hitbox.Width += 1;
                         hitbox.Height += 1;
-                        // hitbox.Width -= hitbox.X - 1;
-                        // hitbox.Height -= hitbox.Y - 1;
-                        // hitbox.Width = Math.Max(hitbox.Width, 0);
-                        // hitbox.Height = Math.Max(hitbox.Height, 0);
                         convert.frameHitboxes.Last()[h] = hitbox;
                     }
 
@@ -296,6 +294,7 @@ namespace HatchAnimEditor {
                     convert.frameASE.Add(ase);
                     convert.frameCrops.Add(crop);
                     convert.frameBitmaps.Add(frameCanvas);
+                    convert.frameSizes.Add(new SpritePacker.Rect(ase.Width, ase.Height, 0, 0));
                     if (ase.Frames[f].FrameDuration == 1)
                         convert.frameDuration.Add(0);
                     else
@@ -511,30 +510,62 @@ namespace HatchAnimEditor {
                     sprite.SpriteSheets.Add(sheet);
                 }
 
+                int tallestFrame = -65535;
+
                 // Add animation entries
                 for (int i = 0; i < ase.AnimRanges.Count; i++) {
                     var range = ase.AnimRanges[i];
-                    var animEntry = new RSDKv5.Animation.AnimationEntry(range.Name);
-                    animEntry.FrameSpeed = 1;
+                    var rangeName = range.Name;
+                    bool isFont = false;
+                    if (rangeName.StartsWith("Font: ")) {
+                        rangeName = rangeName.Substring("Font: ".Length);
+                        isFont = true;
+                    }
+                    var animEntry = new RSDKv5.Animation.AnimationEntry(rangeName);
+                    if (isFont) {
+                        animEntry.FrameSpeed = 0;
+                    } else {
+                        animEntry.FrameSpeed = 1;
+                    }
 
-                    Console.WriteLine("range.Name: " + range.Name);
+                    Console.WriteLine("rangeName: " + rangeName);
 
                     for (int f = range.Start; f <= range.End; f++) {
                         int uniqueFrameIndex = convert.frameMap[f];
                         SpritePacker.Box boxx = boxes[uniqueFrameIndex];
 
+                        if (boxx.Rect.Height > tallestFrame) {
+                            tallestFrame = boxx.Rect.Height;
+                        }
+
                         RSDKv5.Animation.Frame fr = new RSDKv5.Animation.Frame(boxx.Rect.Width, boxx.Rect.Height);
-                        fr.CenterX = convert.frameOffsets[f].X; // boxx.OffX;
-                        fr.CenterY = convert.frameOffsets[f].Y; //  boxx.OffY;
+                        int offsetX = convert.frameOffsets[f].X;
+                        int offsetY = convert.frameOffsets[f].Y;
+                        if (isFont) {
+                            if (boxx.Rect.Width > 1 && boxx.Rect.Height > 1) {
+                                offsetX += convert.frameSizes[f].X / 2;
+                                offsetY += convert.frameSizes[f].Y / 2;
+                            }
+                            else {
+                                offsetX = offsetY = 0;
+                            }
+                        }
+                        fr.CenterX = offsetX;
+                        fr.CenterY = offsetY;
                         fr.Duration = convert.frameDuration[f];
                         fr.X = boxx.Rect.X;
                         fr.Y = boxx.Rect.Y;
                         fr.SpriteSheet = boxx.PackageID;
-                        fr.ID = f + 1;
+                        if (isFont) {
+                            fr.ID = boxx.Rect.Width;
+                        }
+                        else {
+                            fr.ID = f + 1;
+                        }
 
                         Console.WriteLine("ase frame: " + (f + 1) + " -> box id: " + uniqueFrameIndex + "    x: " + boxx.Rect.X + " y: " + boxx.Rect.Y + " sheet: " + boxx.PackageID + "    fr.X: " + fr.X + " fr.Y: " + fr.Y);
 
-                        if (convert.frameIsLoopFrame[f] && animEntry.FrameLoop == 0)
+                        if (!isFont && convert.frameIsLoopFrame[f] && animEntry.FrameLoop == 0)
                             animEntry.FrameLoop = f - range.Start;
 
                         if (convert.frameHitboxes[f] != null) {
@@ -549,6 +580,12 @@ namespace HatchAnimEditor {
                         }
 
                         animEntry.Frames.Add(fr);
+                    }
+                    if (isFont) {
+                        if (tallestFrame < 0) {
+                            tallestFrame = 0;
+                        }
+                        animEntry.FrameLoop = tallestFrame;
                     }
                     sprite.Animations.Add(animEntry);
                 }
