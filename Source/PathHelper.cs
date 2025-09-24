@@ -1,20 +1,27 @@
 ﻿using System;
+using System.Globalization;
 using System.IO;
 
 namespace HatchAnimEditor {
     public static class PathHelper {
-        public static bool EndsWith(string path, string endsWith) {
+        static CultureInfo cultureInfo = new CultureInfo("en-US");
+
+        public static bool EndsWith(string path, string endsWith, bool ignoreCase) {
             if (path == "")
                 return false;
 
-            if (path.EndsWith(endsWith))
+            if (path.EndsWith(endsWith, ignoreCase, cultureInfo))
                 return true;
-            else if (path.EndsWith(endsWith + Path.DirectorySeparatorChar))
+            else if (path.EndsWith(endsWith + Path.DirectorySeparatorChar, ignoreCase, cultureInfo))
                 return true;
-            else if (path.EndsWith(endsWith + '\\'))
+            else if (path.EndsWith(endsWith + '\\', ignoreCase, cultureInfo))
                 return true;
 
             return false;
+        }
+
+        public static bool EndsWith(string path, string endsWith) {
+            return EndsWith(path, endsWith, false);
         }
 
         public static bool HasSeparator(string path) {
@@ -32,7 +39,7 @@ namespace HatchAnimEditor {
             do {
                 path = Directory.GetParent(path).FullName;
             }
-            while (path.Length > 14 && !EndsWith(path, "Sprites"));
+            while (path.Length > 14 && !EndsWith(path, "Sprites", true));
 
             return path;
         }

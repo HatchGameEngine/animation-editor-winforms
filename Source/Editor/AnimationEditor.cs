@@ -451,8 +451,7 @@ namespace HatchAnimEditor {
             string sheetRelFilename = binfilename;
             string spritesFolder = PathHelper.GetSpritesFolder(outFilenamePath);
 
-            if (!PathHelper.EndsWith(spritesFolder, "Sprites")) {
-                Console.WriteLine("Animation file is not under a \"Sprites/\" directory!");
+            if (!PathHelper.EndsWith(spritesFolder, "Sprites", true)) {
                 isUnderSpritesDirectory = false;
             }
             else {
@@ -792,8 +791,7 @@ namespace HatchAnimEditor {
             if (currentFilename != "") {
                 spritesFolder = PathHelper.GetSpritesFolder(currentFilename);
 
-                if (!PathHelper.EndsWith(spritesFolder, "Sprites")) {
-                    Console.WriteLine("Animation file is not under a \"Sprites/\" directory!");
+                if (!PathHelper.EndsWith(spritesFolder, "Sprites", true)) {
                     spritesFolder = Directory.GetParent(currentFilename).FullName;
                 }
             }
@@ -2585,7 +2583,7 @@ namespace HatchAnimEditor {
                 if (currentFilename != "")
                     spritesFolder = PathHelper.GetSpritesFolder(currentFilename);
 
-                if (!PathHelper.EndsWith(spritesFolder, "Sprites"))
+                if (!PathHelper.EndsWith(spritesFolder, "Sprites", true))
                     spritesFolder = sheetList.spritesFolder;
 
                 if (spritesFolder == "")

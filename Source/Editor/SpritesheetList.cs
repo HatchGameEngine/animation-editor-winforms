@@ -48,13 +48,13 @@ namespace HatchAnimEditor {
         }
 
         public static string prefix = "Sprites" + Path.DirectorySeparatorChar;
+        public static string prefixLowercase = "sprites" + Path.DirectorySeparatorChar;
 
         private string GetSpritesFolder() {
             if (currentFilename != "") {
                 spritesFolder = PathHelper.GetSpritesFolder(currentFilename);
 
-                if (!PathHelper.EndsWith(spritesFolder, "Sprites")) {
-                    Console.WriteLine("Animation file is not under a \"Sprites/\" directory!");
+                if (!PathHelper.EndsWith(spritesFolder, "Sprites", true)) {
                     currentFilename = "";
                     spritesFolder = "";
                 }
@@ -78,8 +78,9 @@ namespace HatchAnimEditor {
                     output = input.Remove(index, spritesFolder.Length);
             }
 
-            if (output.Contains(prefix))
+            if (output.Contains(prefix) || output.Contains(prefixLowercase)) {
                 output = output.Substring(output.LastIndexOf(prefix) + prefix.Length).Replace(Path.DirectorySeparatorChar, '/');
+            }
 
             if (output[0] == Path.DirectorySeparatorChar)
                 output = output.Remove(0, 1);
