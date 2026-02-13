@@ -261,14 +261,18 @@ namespace HatchAnimEditor {
                     // Adjust Hitboxes
                     for (var h = 0; h < convert.HitboxLayers.Count; h++) {
                         SpritePacker.Rect hitbox = convert.frameHitboxes.Last()[h];
-                        if (hitbox == null)
+                        bool hasHitbox = hitbox != null;
+                        if (hitbox == null) {
                             hitbox = new SpritePacker.Rect(0, 0, 0, 0);
-                        hitbox.X -= offsetX;
-                        hitbox.Y -= offsetY;
-                        hitbox.Width -= offsetX;
-                        hitbox.Height -= offsetY;
-                        hitbox.Width += 1;
-                        hitbox.Height += 1;
+                        }
+                        if (hasHitbox) {
+                            hitbox.X -= offsetX;
+                            hitbox.Y -= offsetY;
+                            hitbox.Width -= offsetX;
+                            hitbox.Height -= offsetY;
+                            hitbox.Width += 1;
+                            hitbox.Height += 1;
+                        }
                         convert.frameHitboxes.Last()[h] = hitbox;
                     }
 
